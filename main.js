@@ -421,7 +421,9 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     for (let i = 0; i < 42; i++) {
       const day = addDays(startDate, i);
       const dateStr = toDateString(day);
-      const cell = grid.createEl("button", { cls: "sp-dtp-day", text: String(day.getDate()) });
+      const cell = grid.createEl("div", { cls: "sp-dtp-day", text: String(day.getDate()) });
+      cell.setAttribute("role", "button");
+      cell.tabIndex = 0;
       if (day.getMonth() !== month) cell.addClass("is-muted");
       if (dateStr === today) cell.addClass("is-today");
       if (dateStr === this.date) cell.addClass("is-selected");
@@ -522,15 +524,19 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     }
   }
   quickButton(parent, icon, label, onClick) {
-    const button = parent.createEl("button", { cls: "sp-dtp-quick-btn" });
-    button.setAttribute("aria-label", label);
-    button.title = label;
-    (0, import_obsidian3.setIcon)(button, icon);
-    button.onclick = () => onClick();
+    const el = parent.createEl("div", { cls: "sp-dtp-quick-btn" });
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", label);
+    el.title = label;
+    el.tabIndex = 0;
+    (0, import_obsidian3.setIcon)(el, icon);
+    el.onclick = () => onClick();
   }
   navButton(parent, glyph, onClick) {
-    const button = parent.createEl("button", { cls: "sp-dtp-nav-btn", text: glyph });
+    const button = parent.createEl("div", { cls: "sp-dtp-nav-btn", text: glyph });
+    button.setAttribute("role", "button");
     button.setAttribute("aria-label", glyph);
+    button.tabIndex = 0;
     button.onclick = () => onClick();
   }
   timeSummary() {
