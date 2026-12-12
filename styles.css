@@ -622,3 +622,143 @@
 	font-size: 14px;
 	cursor: pointer;
 }
+
+/* Expanded row menus (time / reminder / repeat) */
+.sp-todo-dtp .sp-dtp-menu {
+	margin: 2px 0 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 10px;
+	background: var(--background-primary);
+	overflow: hidden;
+}
+
+.sp-todo-dtp .sp-dtp-menu-header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 10px;
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: 13px;
+}
+
+.sp-todo-dtp .sp-dtp-menu-icon {
+	display: inline-flex;
+}
+
+.sp-todo-dtp .sp-dtp-menu-icon svg {
+	width: 15px;
+	height: 15px;
+}
+
+.sp-todo-dtp .sp-dtp-menu-caret {
+	margin-left: auto;
+	color: var(--text-faint);
+}
+
+.sp-todo-dtp .sp-dtp-menu-list {
+	max-height: 220px;
+	overflow-y: auto;
+}
+
+.sp-todo-dtp .sp-dtp-menu-item {
+	display: flex;
+	align-items: center;
+	padding: 8px 12px;
+	font-size: 13px;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-menu-item:hover {
+	background: var(--background-modifier-hover);
+}
+
+.sp-todo-dtp .sp-dtp-menu-item.is-selected {
+	background: var(--background-modifier-hover);
+	font-weight: 600;
+}
+
+.sp-todo-dtp .sp-dtp-menu-sub {
+	display: inline-flex;
+	margin-left: auto;
+	color: var(--text-faint);
+}
+
+.sp-todo-dtp .sp-dtp-menu-sub svg {
+	width: 14px;
+	height: 14px;
+}
+
+.sp-todo-dtp .sp-dtp-menu-sep {
+	height: 1px;
+	margin: 4px 0;
+	background: var(--background-modifier-border);
+}
+
+.sp-todo-dtp .sp-dtp-menu-footer {
+	display: flex;
+	gap: 8px;
+	padding: 8px 10px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.sp-todo-dtp .sp-dtp-menu-footer button {
+	flex: 1 1 0;
+}
+
+/* Time list picker */
+.sp-todo-dtp .sp-dtp-timebox {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.sp-todo-dtp .sp-dtp-timebox-icon {
+	display: inline-flex;
+	color: var(--text-muted);
+}
+
+.sp-todo-dtp .sp-dtp-timebox-icon svg {
+	width: 15px;
+	height: 15px;
+}
+
+.sp-todo-dtp .sp-dtp-timebox-input {
+	flex: 1 1 auto;
+	padding: 0;
+	border: none !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--text-accent);
+	font-size: 14px;
+}
+
+.sp-todo-dtp .sp-dtp-timebox-clear {
+	color: var(--text-muted);
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-timelist {
+	max-height: 200px;
+	overflow-y: auto;
+}
+
+.sp-todo-dtp .sp-dtp-timeitem {
+	padding: 7px 12px;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-timeitem:hover {
+	background: var(--background-modifier-hover);
+}
+
+.sp-todo-dtp .sp-dtp-timeitem.is-selected {
+	background: var(--background-modifier-hover);
+	font-weight: 600;
+}

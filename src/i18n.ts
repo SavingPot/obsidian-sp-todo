@@ -1,6 +1,7 @@
 export type Lang = "en" | "zh";
 
 export interface SpTodoStrings {
+	lang: "en" | "zh";
 	cmdCapture: string;
 	ribbonCapture: string;
 	modalTitle: string;
@@ -89,11 +90,17 @@ export interface SpTodoStrings {
 	collapse: string;
 	reminderAtTime: string;
 	reminderLabel: (minutes: number) => string;
+	custom: string;
+	workday: string;
+	holiday: string;
+	ebbinghaus: string;
+	notSupported: string;
 	monthLabel: (year: number, month1: number) => string;
 	scheduleUnset: string;
 }
 
 const en: SpTodoStrings = {
+	lang: "en",
 	cmdCapture: "Capture a todo",
 	ribbonCapture: "Capture a todo",
 	modalTitle: "Capture todo",
@@ -189,6 +196,11 @@ const en: SpTodoStrings = {
 				: minutes % 60 === 0
 					? `${minutes / 60}h before`
 					: `${minutes}m before`,
+	custom: "Custom",
+	workday: "Weekdays",
+	holiday: "Holidays",
+	ebbinghaus: "Ebbinghaus",
+	notSupported: "Not supported yet",
 	monthLabel: (year, month1) => {
 		const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 		return `${names[month1 - 1] ?? ""} ${year}`;
@@ -197,6 +209,7 @@ const en: SpTodoStrings = {
 };
 
 const zh: SpTodoStrings = {
+	lang: "zh",
 	cmdCapture: "捕捉待办",
 	ribbonCapture: "捕捉待办",
 	modalTitle: "捕捉待办",
@@ -292,6 +305,11 @@ const zh: SpTodoStrings = {
 				: minutes % 60 === 0
 					? `提前${minutes / 60}小时`
 					: `提前${minutes}分`,
+	custom: "自定义",
+	workday: "工作日",
+	holiday: "节假日",
+	ebbinghaus: "艾宾浩斯记忆法",
+	notSupported: "暂不支持",
 	monthLabel: (year, month1) => `${year}年${month1}月`,
 	scheduleUnset: "未设置",
 };

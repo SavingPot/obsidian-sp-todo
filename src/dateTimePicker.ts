@@ -1,6 +1,6 @@
-import { App, Modal, setIcon } from "obsidian";
+import { App, Modal, Notice, setIcon } from "obsidian";
 import { SpTodoStrings } from "./i18n";
-import { addDays, parseDateString, shiftDateTime, toDateString, todayString } from "./dateUtils";
+import { addDays, pad2, parseDateString, shiftDateTime, toDateString, todayString } from "./dateUtils";
 
 export interface DateTimeValue {
 	date: string | null;
@@ -40,6 +40,7 @@ export class DateTimePickerModal extends Modal {
 	private reminderAbsolute: string | null;
 	private repeat: string | null;
 	private openPanel: PanelKey | null = null;
+	private pendingReminder: number | null = null;
 
 	constructor(
 		app: App,
@@ -172,92 +173,184 @@ export class DateTimePickerModal extends Modal {
 		const chevron = row.createSpan({ cls: "sp-dtp-row-chevron" });
 		setIcon(chevron, "chevron-right");
 		row.onclick = () => {
-			this.openPanel = this.openPanel === key ? null : key;
+			const opening = this.openPanel !== key;
+			this.openPanel = opening ? key : null;
+			if (opening && key === "reminder") this.pendingReminder = this.reminderOffset;
 			this.render();
 		};
 	}
 
 	private renderTimePanel(parent: HTMLElement): void {
-		const s = this.strings;
-		const panel = parent.createDiv({ cls: "sp-dtp-panel" });
-		const allDayLabel = panel.createEl("label", { cls: "sp-dtp-inline" });
-		const check = allDayLabel.createEl("input");
-		check.type = "checkbox";
-		check.checked = this.allDay;
-		allDayLabel.createSpan({ text: s.timeAllDay });
-		check.onchange = () => {
-			this.allDay = check.checked;
-			if (!this.allDay && !this.start) {
-				this.start = "09:00";
-				this.end = "10:00";
+		const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-timepanel" });
+
+		const box = panel.createDiv({ cls: "sp-dtp-timebox" });
+		const icon = box.createSpan({ cls: "sp-dtp-timebox-icon" });
+		setIcon(icon, "clock");
+		const input = box.createEl("input", { cls: "sp-dtp-timebox-input" });
+		input.type = "text";
+		input.placeholder = "HH:mm";
+		input.value = this.start || "";
+		input.onchange = () => {
+			if (this.applyStartTime(input.value)) {
+				this.render();
+			} else {
+				input.value = this.start;
 			}
+		};
+		const clear = box.createDiv({ cls: "sp-dtp-timebox-clear", text: "×" });
+		clear.onclick = () => {
+			this.allDay = true;
+			this.start = "";
+			this.end = "";
+			this.openPanel = null;
 			this.render();
 		};
-		if (!this.allDay) {
-			const start = panel.createEl("input", { cls: "sp-dtp-time" });
-			start.type = "time";
-			start.value = this.start;
-			start.onchange = () => {
-				this.start = start.value;
-				this.render();
-			};
-			panel.createSpan({ cls: "sp-dtp-muted", text: "~" });
-			const end = panel.createEl("input", { cls: "sp-dtp-time" });
-			end.type = "time";
-			end.value = this.end;
-			end.onchange = () => {
-				this.end = end.value;
-				this.render();
+
+		const list = panel.createDiv({ cls: "sp-dtp-timelist" });
+		for (const time of this.timeOptions()) {
+			const item = list.createDiv({ cls: "sp-dtp-timeitem" + (time === this.start ? " is-selected" : ""), text: time });
+			item.onclick = () => {
+				if (this.applyStartTime(time)) {
+					this.openPanel = null;
+					this.render();
+				}
 			};
 		}
+		window.setTimeout(() => {
+			const selected = list.querySelector(".sp-dtp-timeitem.is-selected") as HTMLElement | null;
+			if (selected) list.scrollTop = selected.offsetTop - list.clientHeight / 2;
+		}, 0);
+	}
+
+	private applyStartTime(value: string): boolean {
+		const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+		if (!match) return false;
+		const hour = Math.min(23, Math.max(0, Number(match[1])));
+		const minute = Math.min(59, Math.max(0, Number(match[2])));
+		const time = `${pad2(hour)}:${pad2(minute)}`;
+		this.allDay = false;
+		this.start = time;
+		if (!this.end || this.end <= time) this.end = this.plusHour(time);
+		return true;
+	}
+
+	private plusHour(time: string): string {
+		const match = /^(\d{1,2}):(\d{2})$/.exec(time);
+		if (!match) return time;
+		let total = Number(match[1]) * 60 + Number(match[2]) + 60;
+		if (total >= 24 * 60) total = 24 * 60 - 1;
+		return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
+	}
+
+	private timeOptions(): string[] {
+		const options: string[] = [];
+		for (let hour = 0; hour < 24; hour++) {
+			options.push(`${pad2(hour)}:00`, `${pad2(hour)}:30`);
+		}
+		return options;
 	}
 
 	private renderReminderPanel(parent: HTMLElement): void {
 		const s = this.strings;
-		const panel = parent.createDiv({ cls: "sp-dtp-panel sp-dtp-chips" });
+		const panel = parent.createDiv({ cls: "sp-dtp-menu" });
+		this.menuHeader(panel, "bell", s.fieldReminder);
+
+		const list = panel.createDiv({ cls: "sp-dtp-menu-list" });
 		const choices: { value: number | null; label: string }[] = [
 			{ value: null, label: s.reminderNone },
 			{ value: 0, label: s.reminderAtTime },
-			...REMINDER_PRESETS.filter((minutes) => minutes !== 0).map((minutes) => ({
-				value: minutes,
-				label: s.reminderLabel(minutes),
-			})),
+			{ value: 5, label: s.reminderLabel(5) },
+			{ value: 30, label: s.reminderLabel(30) },
+			{ value: 60, label: s.reminderLabel(60) },
+			{ value: 1440, label: s.reminderLabel(1440) },
+			{ value: -1, label: s.custom },
 		];
 		for (const choice of choices) {
-			const active =
-				this.reminderOffset === choice.value && (this.reminderOffset !== null || !this.reminderAbsolute);
-			const button = panel.createEl("button", { cls: "sp-dtp-chip" + (active ? " is-active" : ""), text: choice.label });
-			button.onclick = () => {
-				this.reminderOffset = choice.value;
-				this.reminderAbsolute = null;
+			const active = choice.value !== -1 && this.pendingReminder === choice.value;
+			const item = list.createDiv({ cls: "sp-dtp-menu-item" + (active ? " is-selected" : ""), text: choice.label });
+			item.onclick = () => {
+				if (choice.value === -1) {
+					new Notice(s.notSupported);
+					return;
+				}
+				this.pendingReminder = choice.value;
 				this.render();
 			};
 		}
-		if (this.reminderAbsolute && this.reminderOffset === null) {
-			panel.createDiv({ cls: "sp-dtp-muted", text: "⏰ " + this.reminderAbsolute });
-		}
+
+		const footer = panel.createDiv({ cls: "sp-dtp-menu-footer" });
+		const cancel = footer.createEl("button", { text: s.cancel });
+		cancel.onclick = () => {
+			this.openPanel = null;
+			this.render();
+		};
+		const confirm = footer.createEl("button", { cls: "mod-cta", text: s.confirm });
+		confirm.onclick = () => {
+			this.reminderOffset = this.pendingReminder;
+			this.reminderAbsolute = null;
+			this.openPanel = null;
+			this.render();
+		};
 	}
 
 	private renderRepeatPanel(parent: HTMLElement): void {
 		const s = this.strings;
-		const panel = parent.createDiv({ cls: "sp-dtp-panel sp-dtp-chips" });
-		const choices: { value: string | null; label: string }[] = [
-			{ value: null, label: s.repeatNone },
+		const panel = parent.createDiv({ cls: "sp-dtp-menu" });
+		this.menuHeader(panel, "repeat", s.fieldRepeat);
+
+		const base = parseDateString(this.date ?? "") ?? new Date();
+		const weekdayLabel = s.lang === "zh" ? `周${s.weekdays[base.getDay()]}` : s.weekdays[base.getDay()];
+		const dayLabel = s.lang === "zh" ? `${base.getDate()}日` : `day ${base.getDate()}`;
+		const yearLabel =
+			s.lang === "zh" ? `${base.getMonth() + 1}月${base.getDate()}日` : `${base.getMonth() + 1}/${base.getDate()}`;
+
+		const list = panel.createDiv({ cls: "sp-dtp-menu-list" });
+		const choices: { value: string; label: string }[] = [
 			{ value: "every day", label: s.repeatDaily },
-			{ value: "every week", label: s.repeatWeekly },
-			{ value: "every month", label: s.repeatMonthly },
-			{ value: "every year", label: s.repeatYearly },
+			{ value: "every week", label: `${s.repeatWeekly} (${weekdayLabel})` },
+			{ value: "every month", label: `${s.repeatMonthly} (${dayLabel})` },
+			{ value: "every year", label: `${s.repeatYearly} (${yearLabel})` },
 		];
 		for (const choice of choices) {
-			const button = panel.createEl("button", {
-				cls: "sp-dtp-chip" + (this.repeat === choice.value ? " is-active" : ""),
-				text: choice.label,
-			});
-			button.onclick = () => {
+			const item = list.createDiv({ cls: "sp-dtp-menu-item" + (this.repeat === choice.value ? " is-selected" : ""), text: choice.label });
+			item.onclick = () => {
 				this.repeat = choice.value;
+				this.openPanel = null;
 				this.render();
 			};
 		}
+
+		list.createDiv({ cls: "sp-dtp-menu-sep" });
+		const extras: { label: string; value?: string; sub?: boolean; unsupported?: boolean }[] = [
+			{ label: s.workday, value: "every weekday", sub: true },
+			{ label: s.holiday, sub: true, unsupported: true },
+			{ label: s.ebbinghaus, unsupported: true },
+			{ label: s.custom, unsupported: true },
+		];
+		for (const extra of extras) {
+			const item = list.createDiv({ cls: "sp-dtp-menu-item" + (extra.sub ? " has-sub" : ""), text: extra.label });
+			if (extra.sub) {
+				const chevron = item.createSpan({ cls: "sp-dtp-menu-sub" });
+				setIcon(chevron, "chevron-right");
+			}
+			item.onclick = () => {
+				if (extra.unsupported || !extra.value) {
+					new Notice(s.notSupported);
+					return;
+				}
+				this.repeat = extra.value;
+				this.openPanel = null;
+				this.render();
+			};
+		}
+	}
+
+	private menuHeader(parent: HTMLElement, icon: string, label: string): void {
+		const header = parent.createDiv({ cls: "sp-dtp-menu-header" });
+		const iconEl = header.createSpan({ cls: "sp-dtp-menu-icon" });
+		setIcon(iconEl, icon);
+		header.createSpan({ text: label });
+		header.createSpan({ cls: "sp-dtp-menu-caret", text: "▾" });
 	}
 
 	private quickButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
