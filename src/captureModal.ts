@@ -2,8 +2,7 @@ import { App, Modal, Notice } from "obsidian";
 import type SpTodoPlugin from "./main";
 import { CaptureContext, CaptureData } from "./types";
 import { ParsedCapture, parseTags } from "./format";
-import { addDays, nextMonday, shiftDateTime, toDateString, todayString } from "./dateUtils";
-import { CalendarModal } from "./calendarModal";
+import { DateTimePickerModal } from "./dateTimePicker";
 
 interface ChipItem {
 	label: string;
@@ -22,7 +21,7 @@ export interface CaptureEditContext {
 	category: string;
 }
 
-/** The one-shot capture dialog, also reused to edit an existing todo. */
+/** The capture dialog, also reused to edit an existing todo. */
 export class CaptureModal extends Modal {
 	private readonly plugin: SpTodoPlugin;
 	private readonly edit: CaptureEditContext | null;
@@ -35,7 +34,7 @@ export class CaptureModal extends Modal {
 	private endTime = "";
 	private dueDate: string | null = null;
 	private reminder: string | null = null;
-	private reminderPreset: number | null = null;
+	private reminderOffset: number | null = null;
 	private priority = "";
 	private tagsValue = "";
 	private repeat = "";
@@ -43,10 +42,8 @@ export class CaptureModal extends Modal {
 
 	private titleInput: HTMLInputElement | null = null;
 	private categoryBody: HTMLElement | null = null;
-	private scheduledBody: HTMLElement | null = null;
-	private timeBody: HTMLElement | null = null;
-	private dueBody: HTMLElement | null = null;
-	private reminderBody: HTMLElement | null = null;
+	private scheduleButton: HTMLButtonElement | null = null;
+	private dueButton: HTMLButtonElement | null = null;
 	private priorityBody: HTMLElement | null = null;
 	private completeButton: HTMLButtonElement | null = null;
 
@@ -80,20 +77,13 @@ export class CaptureModal extends Modal {
 
 		this.renderTitleRow();
 		this.categoryBody = this.row(this.plugin.strings.fieldCategory);
-		this.scheduledBody = this.row(this.plugin.strings.fieldScheduled);
-		this.timeBody = this.row(this.plugin.strings.fieldTime);
-		this.dueBody = this.row(this.plugin.strings.fieldDue);
-		this.reminderBody = this.row(this.plugin.strings.fieldReminder);
+		this.renderScheduleRow();
+		this.renderDueRow();
 		this.priorityBody = this.row(this.plugin.strings.fieldPriority);
 		this.renderTagsRow();
-		this.renderRepeatRow();
 		this.renderFooter();
 
 		this.renderCategory();
-		this.renderScheduled();
-		this.renderTime();
-		this.renderDue();
-		this.renderReminder();
 		this.renderPriority();
 
 		window.setTimeout(() => {
@@ -137,6 +127,20 @@ export class CaptureModal extends Modal {
 		this.titleInput = input;
 	}
 
+	private renderScheduleRow(): void {
+		const body = this.row(this.plugin.strings.fieldScheduled);
+		this.scheduleButton = body.createEl("button", { cls: "sp-todo-field-btn" });
+		this.scheduleButton.setText(this.summarizeSchedule());
+		this.scheduleButton.onclick = () => this.openDateTimePicker();
+	}
+
+	private renderDueRow(): void {
+		const body = this.row(this.plugin.strings.fieldDue);
+		this.dueButton = body.createEl("button", { cls: "sp-todo-field-btn" });
+		this.dueButton.setText(this.summarizeDue());
+		this.dueButton.onclick = () => this.openDuePicker();
+	}
+
 	private renderCategory(): void {
 		const categories = this.plugin.settings.categories.filter((category) => category.name.length > 0);
 		if (categories.length === 0) {
@@ -160,134 +164,6 @@ export class CaptureModal extends Modal {
 				},
 			}))
 		);
-	}
-
-	private renderScheduled(): void {
-		const s = this.plugin.strings;
-		const today = new Date();
-		const presets = [
-			{ label: s.chipToday, date: toDateString(today) },
-			{ label: s.chipTomorrow, date: toDateString(addDays(today, 1)) },
-			{ label: s.chipDayAfter, date: toDateString(addDays(today, 2)) },
-			{ label: s.chipNextMonday, date: toDateString(nextMonday(today)) },
-		];
-		const items: ChipItem[] = presets.map((preset) => ({
-			label: preset.label,
-			active: this.scheduledDate === preset.date,
-			onClick: () => this.setScheduled(preset.date),
-		}));
-		items.push({ label: s.chipPickDate, active: false, onClick: () => this.openCalendar(this.scheduledDate, (date) => this.setScheduled(date)) });
-		if (this.scheduledDate) {
-			items.push({ label: s.chipClear, active: false, onClick: () => this.setScheduled(null) });
-		}
-		this.chips(this.scheduledBody, items);
-		if (this.scheduledDate && this.scheduledBody) {
-			this.scheduledBody.createDiv({ cls: "sp-todo-value", text: this.scheduledDate });
-		}
-	}
-
-	private setScheduled(date: string | null): void {
-		this.scheduledDate = date;
-		this.refreshRelativeReminder();
-		this.renderScheduled();
-		this.renderTime();
-		this.renderReminder();
-	}
-
-	private renderTime(): void {
-		const s = this.plugin.strings;
-		if (!this.timeBody) return;
-		this.timeBody.empty();
-
-		const allDayLabel = this.timeBody.createEl("label", { cls: "sp-todo-inline" });
-		const allDayCheck = allDayLabel.createEl("input");
-		allDayCheck.type = "checkbox";
-		allDayCheck.checked = this.allDay;
-		allDayLabel.createSpan({ text: s.timeAllDay });
-		allDayCheck.onchange = () => {
-			this.allDay = allDayCheck.checked;
-			this.refreshRelativeReminder();
-			this.renderTime();
-			this.renderReminder();
-		};
-
-		if (!this.allDay) {
-			const start = this.timeBody.createEl("input", { cls: "sp-todo-time" });
-			start.type = "time";
-			start.value = this.startTime;
-			start.onchange = () => {
-				this.startTime = start.value;
-				this.refreshRelativeReminder();
-				this.renderReminder();
-			};
-			this.timeBody.createSpan({ cls: "sp-todo-muted", text: "~" });
-			const end = this.timeBody.createEl("input", { cls: "sp-todo-time" });
-			end.type = "time";
-			end.value = this.endTime;
-			end.onchange = () => {
-				this.endTime = end.value;
-			};
-		}
-	}
-
-	private renderDue(): void {
-		const s = this.plugin.strings;
-		this.chips(this.dueBody, [
-			{ label: s.dueNone, active: this.dueDate === null, onClick: () => this.setDue(null) },
-			{ label: s.duePick, active: false, onClick: () => this.openCalendar(this.dueDate, (date) => this.setDue(date)) },
-		]);
-		if (this.dueDate && this.dueBody) {
-			this.dueBody.createDiv({ cls: "sp-todo-value", text: this.dueDate });
-		}
-	}
-
-	private setDue(date: string | null): void {
-		this.dueDate = date;
-		this.renderDue();
-	}
-
-	private presetValue(minutes: number): string | null {
-		const baseDate = this.scheduledDate ?? todayString();
-		const baseTime = !this.allDay && this.startTime ? this.startTime : "09:00";
-		return shiftDateTime(baseDate, baseTime, -minutes);
-	}
-
-	private refreshRelativeReminder(): void {
-		if (this.reminderPreset !== null) {
-			this.reminder = this.presetValue(this.reminderPreset);
-		}
-	}
-
-	private renderReminder(): void {
-		const s = this.plugin.strings;
-		const items: ChipItem[] = [
-			{ label: s.reminderNone, active: this.reminderPreset === null && this.reminder === null, onClick: () => this.setReminder(null) },
-		];
-		for (const minutes of this.plugin.settings.reminderPresets) {
-			items.push({
-				label: s.reminderBefore(minutes),
-				active: this.reminderPreset === minutes,
-				onClick: () => this.setReminder(minutes),
-			});
-		}
-		this.chips(this.reminderBody, items);
-		if (this.reminderBody) {
-			if (this.reminder) {
-				this.reminderBody.createDiv({ cls: "sp-todo-value", text: "⏰ " + this.reminder });
-			}
-			this.reminderBody.createDiv({ cls: "sp-todo-muted", text: s.reminderHint });
-		}
-	}
-
-	private setReminder(minutes: number | null): void {
-		if (minutes === null) {
-			this.reminderPreset = null;
-			this.reminder = null;
-		} else {
-			this.reminderPreset = minutes;
-			this.reminder = this.presetValue(minutes);
-		}
-		this.renderReminder();
 	}
 
 	private renderPriority(): void {
@@ -322,27 +198,6 @@ export class CaptureModal extends Modal {
 		};
 	}
 
-	private renderRepeatRow(): void {
-		const s = this.plugin.strings;
-		const body = this.row(s.fieldRepeat);
-		const select = body.createEl("select", { cls: "dropdown" });
-		const options: { value: string; label: string }[] = [
-			{ value: "", label: s.repeatNone },
-			{ value: "every day", label: s.repeatDaily },
-			{ value: "every week", label: s.repeatWeekly },
-			{ value: "every month", label: s.repeatMonthly },
-			{ value: "every year", label: s.repeatYearly },
-		];
-		for (const option of options) {
-			const el = select.createEl("option", { text: option.label });
-			el.value = option.value;
-		}
-		select.value = this.repeat;
-		select.onchange = () => {
-			this.repeat = select.value;
-		};
-	}
-
 	private renderFooter(): void {
 		const s = this.plugin.strings;
 		const footer = this.contentEl.createDiv({ cls: "sp-todo-footer" });
@@ -365,8 +220,78 @@ export class CaptureModal extends Modal {
 		save.onclick = () => void this.save();
 	}
 
-	private openCalendar(initial: string | null, onPick: (date: string) => void): void {
-		new CalendarModal(this.app, this.plugin.strings, initial, onPick).open();
+	private repeatLabel(value: string): string {
+		const s = this.plugin.strings;
+		switch (value) {
+			case "every day":
+				return s.repeatDaily;
+			case "every week":
+				return s.repeatWeekly;
+			case "every month":
+				return s.repeatMonthly;
+			case "every year":
+				return s.repeatYearly;
+			default:
+				return value;
+		}
+	}
+
+	private summarizeSchedule(): string {
+		if (!this.scheduledDate) return this.plugin.strings.scheduleUnset;
+		let text = this.scheduledDate;
+		if (!this.allDay) {
+			const start = this.startTime;
+			const end = this.endTime;
+			if (start && end) text += ` ${start}-${end}`;
+			else if (start) text += ` ${start}`;
+		}
+		if (this.reminder) text += " · ⏰";
+		if (this.repeat) text += " · " + this.repeatLabel(this.repeat);
+		return text;
+	}
+
+	private summarizeDue(): string {
+		return this.dueDate ?? this.plugin.strings.dueNone;
+	}
+
+	private openDateTimePicker(): void {
+		new DateTimePickerModal(
+			this.app,
+			this.plugin.strings,
+			{
+				date: this.scheduledDate,
+				allDay: this.allDay,
+				start: this.startTime || null,
+				end: this.endTime || null,
+				reminderOffset: this.reminderOffset,
+				reminder: this.reminder,
+				repeat: this.repeat || null,
+			},
+			{},
+			(value) => {
+				this.scheduledDate = value.date;
+				this.allDay = value.allDay;
+				this.startTime = value.start ?? "";
+				this.endTime = value.end ?? "";
+				this.reminderOffset = value.reminderOffset;
+				this.reminder = value.reminder;
+				this.repeat = value.repeat ?? "";
+				this.scheduleButton?.setText(this.summarizeSchedule());
+			}
+		).open();
+	}
+
+	private openDuePicker(): void {
+		new DateTimePickerModal(
+			this.app,
+			this.plugin.strings,
+			{ date: this.dueDate, allDay: true, start: null, end: null, reminderOffset: null, reminder: null, repeat: null },
+			{ dateOnly: true },
+			(value) => {
+				this.dueDate = value.date;
+				this.dueButton?.setText(this.summarizeDue());
+			}
+		).open();
 	}
 
 	private collect(): CaptureData {

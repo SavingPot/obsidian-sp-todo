@@ -283,3 +283,295 @@
 	font-size: 11px;
 	color: var(--text-muted);
 }
+
+/* Schedule / due field buttons in the capture dialog */
+.sp-todo-capture .sp-todo-field-btn {
+	width: 100%;
+	padding: 6px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	font-size: 13px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.sp-todo-capture .sp-todo-field-btn:hover {
+	background: var(--background-modifier-hover);
+}
+
+/* Date & time picker (TickTick-style) */
+.sp-todo-dtp .sp-dtp-title {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 10px;
+	font-weight: 600;
+	font-size: 15px;
+}
+
+.sp-todo-dtp .sp-dtp-title-icon svg {
+	width: 18px;
+	height: 18px;
+}
+
+.sp-todo-dtp .sp-dtp-tabs {
+	display: flex;
+	padding: 3px;
+	margin-bottom: 12px;
+	border-radius: 10px;
+	background: var(--background-secondary);
+}
+
+.sp-todo-dtp .sp-dtp-tab {
+	flex: 1 1 auto;
+	padding: 7px 0;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-tab.is-active {
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-weight: 600;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.sp-todo-dtp .sp-dtp-quick {
+	display: flex;
+	align-items: center;
+	justify-content: space-around;
+	margin: 10px 0 4px;
+}
+
+.sp-todo-dtp .sp-dtp-quick-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-quick-btn:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.sp-todo-dtp .sp-dtp-quick-btn svg {
+	width: 20px;
+	height: 20px;
+}
+
+.sp-todo-dtp .sp-dtp-monthbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 6px 0;
+}
+
+.sp-todo-dtp .sp-dtp-month {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.sp-todo-dtp .sp-dtp-monthnav {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.sp-todo-dtp .sp-dtp-nav-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-nav-btn:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.sp-todo-dtp .sp-dtp-nav-btn svg {
+	width: 16px;
+	height: 16px;
+}
+
+.sp-todo-dtp .sp-dtp-weekdays,
+.sp-todo-dtp .sp-dtp-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 2px;
+}
+
+.sp-todo-dtp .sp-dtp-weekday {
+	padding: 4px 0;
+	text-align: center;
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.sp-todo-dtp .sp-dtp-day {
+	height: 36px;
+	border: none;
+	border-radius: 50%;
+	background: transparent;
+	color: var(--text-normal);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-day:hover {
+	background: var(--background-modifier-hover);
+}
+
+.sp-todo-dtp .sp-dtp-day.is-muted {
+	color: var(--text-faint);
+	opacity: 0.55;
+}
+
+.sp-todo-dtp .sp-dtp-day.is-today {
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+	color: var(--text-accent);
+}
+
+.sp-todo-dtp .sp-dtp-day.is-selected,
+.sp-todo-dtp .sp-dtp-day.is-selected.is-muted {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	opacity: 1;
+	font-weight: 600;
+}
+
+.sp-todo-dtp .sp-dtp-rows {
+	margin-top: 10px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.sp-todo-dtp .sp-dtp-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-row.is-open {
+	background: var(--background-secondary);
+}
+
+.sp-todo-dtp .sp-dtp-row-left {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 0 0 auto;
+	color: var(--text-muted);
+}
+
+.sp-todo-dtp .sp-dtp-row-icon svg {
+	width: 16px;
+	height: 16px;
+}
+
+.sp-todo-dtp .sp-dtp-row-label {
+	font-size: 14px;
+	color: var(--text-normal);
+}
+
+.sp-todo-dtp .sp-dtp-row-value {
+	flex: 1 1 auto;
+	overflow: hidden;
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 13px;
+	color: var(--text-muted);
+}
+
+.sp-todo-dtp .sp-dtp-row-chevron {
+	display: inline-flex;
+	color: var(--text-faint);
+}
+
+.sp-todo-dtp .sp-dtp-row-chevron svg {
+	width: 14px;
+	height: 14px;
+}
+
+.sp-todo-dtp .sp-dtp-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 4px 10px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.sp-todo-dtp .sp-dtp-chips {
+	gap: 6px;
+}
+
+.sp-todo-dtp .sp-dtp-chip {
+	padding: 2px 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 999px;
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-chip.is-active {
+	border-color: var(--interactive-accent);
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.sp-todo-dtp .sp-dtp-inline {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+.sp-todo-dtp .sp-dtp-time {
+	width: auto;
+}
+
+.sp-todo-dtp .sp-dtp-muted {
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.sp-todo-dtp .sp-dtp-footer {
+	display: flex;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.sp-todo-dtp .sp-dtp-footer button {
+	flex: 1 1 0;
+	padding: 8px;
+	border-radius: 8px;
+	font-size: 14px;
+	cursor: pointer;
+}

@@ -75,6 +75,19 @@ export interface SpTodoStrings {
 	noticeLineChanged: string;
 	cmdEditPicker: string;
 	cmdEditCurrent: string;
+	pickerDateTitle: string;
+	tabDate: string;
+	tabTimeBlock: string;
+	quickToday: string;
+	quickTomorrow: string;
+	quickNextWeek: string;
+	quickTonight: string;
+	clear: string;
+	confirm: string;
+	reminderAtTime: string;
+	reminderLabel: (minutes: number) => string;
+	monthLabel: (year: number, month1: number) => string;
+	scheduleUnset: string;
 }
 
 const en: SpTodoStrings = {
@@ -138,7 +151,7 @@ const en: SpTodoStrings = {
 	calendarToday: "Today",
 	calendarPrev: "‹",
 	calendarNext: "›",
-	weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+	weekdays: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
 	pickerTitle: "Edit a todo",
 	pickerSearchPlaceholder: "Search todos…",
 	pickerEmpty: "No todos found.",
@@ -152,6 +165,29 @@ const en: SpTodoStrings = {
 	noticeLineChanged: "The line changed elsewhere; nothing was written.",
 	cmdEditPicker: "Edit a todo…",
 	cmdEditCurrent: "Edit the todo on this line",
+	pickerDateTitle: "Set date",
+	tabDate: "Date",
+	tabTimeBlock: "Time block",
+	quickToday: "Today",
+	quickTomorrow: "Tomorrow",
+	quickNextWeek: "In 7 days",
+	quickTonight: "Tonight",
+	clear: "Clear",
+	confirm: "OK",
+	reminderAtTime: "On time",
+	reminderLabel: (minutes) =>
+		minutes === 0
+			? "On time"
+			: minutes % 1440 === 0
+				? `${minutes / 1440}d before`
+				: minutes % 60 === 0
+					? `${minutes / 60}h before`
+					: `${minutes}m before`,
+	monthLabel: (year, month1) => {
+		const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+		return `${names[month1 - 1] ?? ""} ${year}`;
+	},
+	scheduleUnset: "Not set",
 };
 
 const zh: SpTodoStrings = {
@@ -215,7 +251,7 @@ const zh: SpTodoStrings = {
 	calendarToday: "今天",
 	calendarPrev: "‹",
 	calendarNext: "›",
-	weekdays: ["一", "二", "三", "四", "五", "六", "日"],
+	weekdays: ["日", "一", "二", "三", "四", "五", "六"],
 	pickerTitle: "编辑待办",
 	pickerSearchPlaceholder: "搜索待办…",
 	pickerEmpty: "没有找到待办。",
@@ -229,6 +265,26 @@ const zh: SpTodoStrings = {
 	noticeLineChanged: "该行已在别处变化，未写入。",
 	cmdEditPicker: "编辑待办…",
 	cmdEditCurrent: "编辑当前行的待办",
+	pickerDateTitle: "设置日期",
+	tabDate: "日期",
+	tabTimeBlock: "时间段",
+	quickToday: "今天",
+	quickTomorrow: "明天",
+	quickNextWeek: "下周",
+	quickTonight: "今晚",
+	clear: "清除",
+	confirm: "确定",
+	reminderAtTime: "准时",
+	reminderLabel: (minutes) =>
+		minutes === 0
+			? "准时"
+			: minutes % 1440 === 0
+				? `提前${minutes / 1440}天`
+				: minutes % 60 === 0
+					? `提前${minutes / 60}小时`
+					: `提前${minutes}分`,
+	monthLabel: (year, month1) => `${year}年${month1}月`,
+	scheduleUnset: "未设置",
 };
 
 export function getStrings(lang: Lang): SpTodoStrings {
