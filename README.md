@@ -1,5 +1,25 @@
 # SP Todo
 
+> [!warning] 已废弃，不再维护
+> **Deprecated — abandoned, no longer maintained.** 本仓库仅作存档，不再更新，也不再处理 issue / PR。
+> The code is kept here for reference only; there will be no further updates.
+
+**Why it was abandoned**
+
+- Obsidian **Tasks** has no concept of a time of day. Its parser peels
+  signifiers off the **end** of the line, so a `[09:00-10:00]` block or an `⏰`
+  reminder next to `⏳` / `📅` stops Tasks from recognizing any date at all.
+- The only Tasks-compatible layout pushes the time block into the task
+  description, where it renders as part of the title. The "one line, few taps,
+  real time block" idea then stops paying for itself.
+- The author's own workflow went back to **DidaSync + TickTick** for reminders
+  and plain Markdown checkboxes for everything else. A third place to keep
+  todos was one too many.
+
+If you want the same job done today: use [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks)
+for date-level todos, and [Reminder](https://github.com/uphy/obsidian-reminder)
+for the pings.
+
 A one-shot **capture dialog** for Obsidian. Type a title, tap a few chips, hit
 Save — the todo is appended to a per-category file as a single Tasks-style line.
 
@@ -30,6 +50,10 @@ category.**
 The `⏰` reminder is **only written to the line**; the plugin does not send
 notifications. Point the Reminder plugin (or any tool that reads `⏰`) at it if
 you want pings.
+
+Note that Tasks itself does **not** read this line: `[09:00-10:30]` and
+`⏰ …` are unknown text to it, and it only parses signifiers at the end of the
+line. See the deprecation note at the top.
 
 ## Settings
 
