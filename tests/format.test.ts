@@ -11,6 +11,7 @@ function base(overrides: Partial<CaptureData> = {}): CaptureData {
 		scheduledStart: null,
 		scheduledEnd: null,
 		dueDate: null,
+		dueTime: null,
 		reminder: null,
 		priority: "",
 		tags: [],
@@ -43,6 +44,11 @@ assert.equal(
 );
 assert.deepEqual(parseTags("  #a  b, c ， d "), ["a", "b", "c", "d"]);
 
+assert.equal(
+	formatCaptureLine(base({ dueDate: "2026-12-15", dueTime: "18:00" })),
+	"- [ ] 写点东西 📅 2026-12-15 18:00"
+);
+
 // --- parsing ---
 const full = "- [ ] 写点东西 ⏳ 2026-12-13 [09:00-10:30] 📅 2026-12-15 ⏰ 2026-12-13 08:30 ⏫ #a #b 🔁 every week";
 const parsed = parseCaptureLine(full);
@@ -68,6 +74,7 @@ assert.equal(
 		scheduledStart: parsed.scheduledStart,
 		scheduledEnd: parsed.scheduledEnd,
 		dueDate: parsed.dueDate,
+		dueTime: parsed.dueTime,
 		reminder: parsed.reminder,
 		priority: parsed.priority,
 		tags: parsed.tags,

@@ -18,6 +18,8 @@ export interface SpTodoStrings {
 	chipPickDate: string;
 	chipClear: string;
 	fieldTime: string;
+	fieldStart: string;
+	fieldEnd: string;
 	timeAllDay: string;
 	fieldDue: string;
 	dueNone: string;
@@ -117,6 +119,8 @@ const en: SpTodoStrings = {
 	chipPickDate: "Pick…",
 	chipClear: "Clear",
 	fieldTime: "Time",
+	fieldStart: "Start",
+	fieldEnd: "End",
 	timeAllDay: "All day",
 	fieldDue: "Due",
 	dueNone: "None",
@@ -176,8 +180,8 @@ const en: SpTodoStrings = {
 	cmdEditPicker: "Edit a todo…",
 	cmdEditCurrent: "Edit the todo on this line",
 	pickerDateTitle: "Set date",
-	tabDate: "Date",
-	tabTimeBlock: "Time block",
+	tabDate: "By day",
+	tabTimeBlock: "By time",
 	quickToday: "Today",
 	quickTomorrow: "Tomorrow",
 	quickDayAfter: "In 2 days",
@@ -226,6 +230,8 @@ const zh: SpTodoStrings = {
 	chipPickDate: "选择…",
 	chipClear: "清除",
 	fieldTime: "时间",
+	fieldStart: "开始",
+	fieldEnd: "结束",
 	timeAllDay: "全天",
 	fieldDue: "死线",
 	dueNone: "无",
@@ -285,8 +291,8 @@ const zh: SpTodoStrings = {
 	cmdEditPicker: "编辑待办…",
 	cmdEditCurrent: "编辑当前行的待办",
 	pickerDateTitle: "设置日期",
-	tabDate: "日期",
-	tabTimeBlock: "时间段",
+	tabDate: "按日",
+	tabTimeBlock: "按点",
 	quickToday: "今天",
 	quickTomorrow: "明天",
 	quickDayAfter: "后天",

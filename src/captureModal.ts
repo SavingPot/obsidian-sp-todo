@@ -33,6 +33,7 @@ export class CaptureModal extends Modal {
 	private startTime = "";
 	private endTime = "";
 	private dueDate: string | null = null;
+	private dueTime: string | null = null;
 	private reminder: string | null = null;
 	private reminderOffset: number | null = null;
 	private priority = "";
@@ -59,6 +60,7 @@ export class CaptureModal extends Modal {
 			this.endTime = parsed.scheduledEnd ?? "";
 			this.allDay = !(parsed.scheduledStart || parsed.scheduledEnd);
 			this.dueDate = parsed.dueDate;
+			this.dueTime = parsed.dueTime;
 			this.reminder = parsed.reminder;
 			this.priority = parsed.priority;
 			this.tagsValue = parsed.tags.join(" ");
@@ -238,7 +240,7 @@ export class CaptureModal extends Modal {
 		}
 		if (this.reminder) text += " · ⏰";
 		if (this.repeat) text += " · " + this.repeatLabel(this.repeat);
-		if (this.dueDate) text += " · 📅 " + this.dueDate;
+		if (this.dueDate) text += " · 📅 " + this.dueDate + (this.dueTime ? " " + this.dueTime : "");
 		return text;
 	}
 
@@ -252,6 +254,7 @@ export class CaptureModal extends Modal {
 				start: this.startTime || null,
 				end: this.endTime || null,
 				dueDate: this.dueDate,
+				deadlineTime: this.dueTime,
 				reminderOffset: this.reminderOffset,
 				reminder: this.reminder,
 				repeat: this.repeat || null,
@@ -263,6 +266,7 @@ export class CaptureModal extends Modal {
 				this.startTime = value.start ?? "";
 				this.endTime = value.end ?? "";
 				this.dueDate = value.dueDate;
+				this.dueTime = value.deadlineTime;
 				this.reminderOffset = value.reminderOffset;
 				this.reminder = value.reminder;
 				this.repeat = value.repeat ?? "";
@@ -279,6 +283,7 @@ export class CaptureModal extends Modal {
 			scheduledStart: !this.allDay && this.startTime ? this.startTime : null,
 			scheduledEnd: !this.allDay && this.endTime ? this.endTime : null,
 			dueDate: this.dueDate,
+			dueTime: this.dueTime,
 			reminder: this.reminder,
 			priority: this.priority,
 			tags: parseTags(this.tagsValue),

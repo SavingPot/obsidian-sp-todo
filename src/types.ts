@@ -39,6 +39,8 @@ export interface CaptureData {
 	scheduledEnd: string | null;
 	/** Due day → 📅. */
 	dueDate: string | null;
+	/** Due time (HH:mm) → 📅 date time, when the task is 按点. */
+	dueTime: string | null;
 	/** Absolute reminder → ⏰, "YYYY-MM-DD HH:mm". */
 	reminder: string | null;
 	/** Tasks priority emoji, or "" for none. */

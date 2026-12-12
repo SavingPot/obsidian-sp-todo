@@ -8,6 +8,7 @@ export interface DateTimeValue {
 	start: string | null;
 	end: string | null;
 	dueDate: string | null;
+	deadlineTime: string | null;
 	reminderOffset: number | null;
 	reminder: string | null;
 	repeat: string | null;
@@ -17,13 +18,14 @@ export interface DateTimePickerOptions {
 	dateOnly?: boolean;
 }
 
-type PanelKey = "time" | "reminder" | "repeat" | "due";
+type PanelKey = "reminder" | "repeat" | "due";
+type TimeField = "start" | "end" | "deadline";
 
 const REMINDER_PRESETS = [0, 5, 15, 30, 60, 1440];
 
 /**
- * A TickTick-style date/time picker: 日期 / 时间段 tabs, quick chips, a month
- * calendar, and 时间 / 提醒 / 重复 / 死线 rows that open floating submenus.
+ * A TickTick-style picker: 按日 / 按点 tabs, quick chips, a month calendar, a
+ * three-part time row (start / end / deadline), and 提醒 / 重复 / 死线 rows.
  */
 export class DateTimePickerModal extends Modal {
 	private readonly strings: SpTodoStrings;
@@ -37,6 +39,7 @@ export class DateTimePickerModal extends Modal {
 	private start: string;
 	private end: string;
 	private dueDate: string | null;
+	private deadlineTime: string;
 	private dueViewYear: number;
 	private dueViewMonth: number;
 	private reminderOffset: number | null;
@@ -45,8 +48,9 @@ export class DateTimePickerModal extends Modal {
 
 	private popup: FloatingPopup | null = null;
 	private currentPanel: PanelKey | null = null;
+	private openTimeField: TimeField | null = null;
 	private pendingReminder: number | null = null;
-	private startInput: HTMLInputElement | null = null;
+	private timeInputs: Partial<Record<TimeField, HTMLInputElement>> = {};
 
 	constructor(
 		app: App,
@@ -64,6 +68,7 @@ export class DateTimePickerModal extends Modal {
 		this.start = initial.start ?? "";
 		this.end = initial.end ?? "";
 		this.dueDate = initial.dueDate;
+		this.deadlineTime = initial.deadlineTime ?? "";
 		this.reminderAbsolute = initial.reminder ?? null;
 		this.reminderOffset = this.dateOnly ? null : initial.reminderOffset;
 		this.repeat = initial.repeat ?? null;
@@ -93,6 +98,7 @@ export class DateTimePickerModal extends Modal {
 		const s = this.strings;
 		const { contentEl } = this;
 		contentEl.empty();
+		this.timeInputs = {};
 
 		const title = contentEl.createDiv({ cls: "sp-dtp-title" });
 		const titleIcon = title.createSpan({ cls: "sp-dtp-title-icon" });
@@ -179,132 +185,82 @@ export class DateTimePickerModal extends Modal {
 	}
 
 	private renderTimeRow(parent: HTMLElement): void {
+		const s = this.strings;
 		const row = parent.createDiv({ cls: "sp-dtp-row sp-dtp-timerow" });
 		const icon = row.createSpan({ cls: "sp-dtp-row-icon" });
 		setIcon(icon, "clock");
-		const input = row.createEl("input", { cls: "sp-dtp-timerow-input" });
-		input.type = "text";
-		input.placeholder = this.strings.timeAllDay;
-		input.value = this.allDay ? "" : this.start;
-		const openMenu = () => {
-			if (!this.popup || this.popup.trigger !== row) this.openRowMenu("time", row);
-		};
-		input.onfocus = openMenu;
-		input.onclick = openMenu;
-		const commit = () => {
-			if (this.applyStartTime(input.value)) {
-				input.value = this.start;
-			} else {
-				input.value = this.allDay ? "" : this.start;
-			}
-		};
-		input.onkeydown = (event) => {
-			if (event.key === "Enter") {
-				event.preventDefault();
-				commit();
-				this.closePopup();
+
+		if (this.allDay) {
+			const allDay = row.createSpan({ cls: "sp-dtp-timerow-allday", text: s.timeAllDay });
+			allDay.setAttribute("role", "button");
+			allDay.onclick = () => {
+				this.allDay = false;
+				if (!this.start) this.start = "09:00";
+				if (!this.end) this.end = "10:00";
 				this.render();
-			}
-		};
-		input.onblur = () => {
-			commit();
-			if (!this.popup) this.render();
-		};
-		const clear = row.createSpan({ cls: "sp-dtp-timerow-clear", text: "×" });
-		clear.onclick = (event) => {
-			event.stopPropagation();
-			this.allDay = true;
-			this.start = "";
-			this.end = "";
-			this.closePopup();
-			this.render();
-		};
-		this.startInput = input;
-	}
+			};
+			return;
+		}
 
-	private renderRow(parent: HTMLElement, icon: string, label: string, value: string, key: PanelKey): void {
-		const row = parent.createDiv({ cls: "sp-dtp-row" });
-		const left = row.createDiv({ cls: "sp-dtp-row-left" });
-		const iconEl = left.createSpan({ cls: "sp-dtp-row-icon" });
-		setIcon(iconEl, icon);
-		left.createSpan({ cls: "sp-dtp-row-label", text: label });
-		row.createSpan({ cls: "sp-dtp-row-value", text: value });
-		const chevron = row.createSpan({ cls: "sp-dtp-row-chevron" });
-		setIcon(chevron, "chevron-right");
-		row.onclick = () => this.openRowMenu(key, row);
-	}
-
-	private openRowMenu(key: PanelKey, trigger: HTMLElement): void {
-		const wasOpen = this.popup?.trigger === trigger;
-		this.closePopup();
-		if (wasOpen) return;
-		if (key === "reminder") this.pendingReminder = this.reminderOffset;
-		const popup = new FloatingPopup(trigger, () => {
-			if (this.popup === popup) this.popup = null;
-		});
-		this.popup = popup;
-		this.currentPanel = key;
-		const width = Math.min(trigger.getBoundingClientRect().width, window.innerWidth - 16);
-		if (width > 0) popup.container.setCssStyles({ width: `${width}px` });
-		this.renderPanel(key, popup.container);
-		popup.position();
-	}
-
-	private renderPanel(key: PanelKey, container: HTMLElement): void {
-		if (key === "time") this.renderTimePanel(container);
-		else if (key === "reminder") this.renderReminderPanel(container);
-		else if (key === "repeat") this.renderRepeatPanel(container);
-		else this.renderDuePanel(container);
-	}
-
-	private refreshPopup(): void {
-		if (!this.popup || !this.currentPanel) return;
-		const container = this.popup.container;
-		container.empty();
-		this.renderPanel(this.currentPanel, container);
-		this.popup.position();
-	}
-
-	private closePopup(): void {
-		this.popup?.close();
-		this.popup = null;
-		this.currentPanel = null;
-	}
-
-	private renderTimePanel(parent: HTMLElement): void {
-		const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-timepanel" });
-		const list = panel.createDiv({ cls: "sp-dtp-timelist" });
-		for (const time of this.timeOptions()) {
-			const selected = !this.allDay && time === this.start;
-			const item = list.createDiv({ cls: "sp-dtp-timeitem" + (selected ? " is-selected" : ""), text: time });
-			if (selected) {
-				const check = item.createSpan({ cls: "sp-dtp-timecheck" });
-				setIcon(check, "check");
-			}
-			item.onclick = () => {
-				if (this.applyStartTime(time)) {
-					if (this.startInput) this.startInput.value = this.start;
+		const makeInput = (field: TimeField, placeholder: string): void => {
+			const input = row.createEl("input", { cls: "sp-dtp-timerow-input" });
+			input.type = "text";
+			input.placeholder = placeholder;
+			input.value = this.fieldValue(field);
+			input.onfocus = () => this.openTimeList(field, row);
+			input.onclick = () => this.openTimeList(field, row);
+			const commit = () => {
+				if (!this.applyTimeField(field, input.value)) input.value = this.fieldValue(field);
+			};
+			input.onblur = commit;
+			input.onkeydown = (event) => {
+				if (event.key === "Enter") {
+					event.preventDefault();
+					commit();
 					this.closePopup();
-					this.render();
 				}
 			};
-		}
-		window.setTimeout(() => {
-			const selected = list.querySelector(".sp-dtp-timeitem.is-selected") as HTMLElement | null;
-			if (selected) list.scrollTop = selected.offsetTop - list.clientHeight / 2;
-		}, 0);
+			this.timeInputs[field] = input;
+		};
+
+		makeInput("start", s.fieldStart);
+		row.createSpan({ cls: "sp-dtp-muted", text: "~" });
+		makeInput("end", s.fieldEnd);
+		makeInput("deadline", s.fieldDue);
 	}
 
-	private applyStartTime(value: string): boolean {
+	private fieldValue(field: TimeField): string {
+		if (field === "start") return this.start;
+		if (field === "end") return this.end;
+		return this.deadlineTime;
+	}
+
+	private applyTimeField(field: TimeField, value: string): boolean {
+		const normalized = this.normalizeTime(value);
+		if (!normalized) return false;
+		if (field === "start") {
+			this.start = normalized;
+			if (!this.end || this.end <= normalized) {
+				this.end = this.plusHour(normalized);
+				const endInput = this.timeInputs.end;
+				if (endInput) endInput.value = this.end;
+			}
+		} else if (field === "end") {
+			this.end = normalized;
+		} else {
+			this.deadlineTime = normalized;
+		}
+		const input = this.timeInputs[field];
+		if (input) input.value = normalized;
+		return true;
+	}
+
+	private normalizeTime(value: string): string | null {
 		const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
-		if (!match) return false;
+		if (!match) return null;
 		const hour = Math.min(23, Math.max(0, Number(match[1])));
 		const minute = Math.min(59, Math.max(0, Number(match[2])));
-		const time = `${pad2(hour)}:${pad2(minute)}`;
-		this.allDay = false;
-		this.start = time;
-		if (!this.end || this.end <= time) this.end = this.plusHour(time);
-		return true;
+		return `${pad2(hour)}:${pad2(minute)}`;
 	}
 
 	private plusHour(time: string): string {
@@ -321,6 +277,94 @@ export class DateTimePickerModal extends Modal {
 			options.push(`${pad2(hour)}:00`, `${pad2(hour)}:30`);
 		}
 		return options;
+	}
+
+	private openTimeList(field: TimeField, row: HTMLElement): void {
+		if (this.popup && this.openTimeField === field && this.popup.trigger === row) return;
+		this.closePopup();
+		const popup = new FloatingPopup(row, () => {
+			if (this.popup === popup) {
+				this.popup = null;
+				this.openTimeField = null;
+			}
+		});
+		this.popup = popup;
+		this.openTimeField = field;
+		const width = Math.min(row.getBoundingClientRect().width, window.innerWidth - 16);
+		if (width > 0) popup.container.setCssStyles({ width: `${width}px` });
+		this.renderTimeList(popup.container, field);
+		popup.position();
+	}
+
+	private renderTimeList(parent: HTMLElement, field: TimeField): void {
+		const value = this.fieldValue(field);
+		const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-timepanel" });
+		const list = panel.createDiv({ cls: "sp-dtp-timelist" });
+		for (const time of this.timeOptions()) {
+			const selected = value === time;
+			const item = list.createDiv({ cls: "sp-dtp-timeitem" + (selected ? " is-selected" : ""), text: time });
+			if (selected) {
+				const check = item.createSpan({ cls: "sp-dtp-timecheck" });
+				setIcon(check, "check");
+			}
+			item.onclick = () => {
+				this.applyTimeField(field, time);
+				this.closePopup();
+			};
+		}
+		window.setTimeout(() => {
+			const selected = list.querySelector(".sp-dtp-timeitem.is-selected") as HTMLElement | null;
+			if (selected) list.scrollTop = selected.offsetTop - list.clientHeight / 2;
+		}, 0);
+	}
+
+	private renderRow(parent: HTMLElement, icon: string, label: string, value: string, key: PanelKey): void {
+		const row = parent.createDiv({ cls: "sp-dtp-row" });
+		const left = row.createDiv({ cls: "sp-dtp-row-left" });
+		const iconEl = left.createSpan({ cls: "sp-dtp-row-icon" });
+		setIcon(iconEl, icon);
+		left.createSpan({ cls: "sp-dtp-row-label", text: label });
+		row.createSpan({ cls: "sp-dtp-row-value", text: value });
+		const chevron = row.createSpan({ cls: "sp-dtp-row-chevron" });
+		setIcon(chevron, "chevron-right");
+		row.onclick = () => this.openRowMenu(key, row);
+	}
+
+	private openRowMenu(key: PanelKey, trigger: HTMLElement): void {
+		const wasOpen = this.popup?.trigger === trigger && this.currentPanel === key;
+		this.closePopup();
+		if (wasOpen) return;
+		if (key === "reminder") this.pendingReminder = this.reminderOffset;
+		const popup = new FloatingPopup(trigger, () => {
+			if (this.popup === popup) this.popup = null;
+		});
+		this.popup = popup;
+		this.currentPanel = key;
+		const width = Math.min(trigger.getBoundingClientRect().width, window.innerWidth - 16);
+		if (width > 0) popup.container.setCssStyles({ width: `${width}px` });
+		this.renderPanel(key, popup.container);
+		popup.position();
+	}
+
+	private renderPanel(key: PanelKey, container: HTMLElement): void {
+		if (key === "reminder") this.renderReminderPanel(container);
+		else if (key === "repeat") this.renderRepeatPanel(container);
+		else this.renderDuePanel(container);
+	}
+
+	private refreshPopup(): void {
+		if (!this.popup || !this.currentPanel) return;
+		const container = this.popup.container;
+		container.empty();
+		this.renderPanel(this.currentPanel, container);
+		this.popup.position();
+	}
+
+	private closePopup(): void {
+		this.popup?.close();
+		this.popup = null;
+		this.currentPanel = null;
+		this.openTimeField = null;
 	}
 
 	private renderReminderPanel(parent: HTMLElement): void {
@@ -474,12 +518,6 @@ export class DateTimePickerModal extends Modal {
 		button.onclick = () => onClick();
 	}
 
-	private timeSummary(): string {
-		if (this.allDay) return this.strings.timeAllDay;
-		const start = this.start || "09:00";
-		return this.end ? `${start}-${this.end}` : start;
-	}
-
 	private reminderSummary(): string {
 		if (this.reminderOffset !== null) return this.strings.reminderLabel(this.reminderOffset);
 		if (this.reminderAbsolute) return "⏰ " + this.reminderAbsolute;
@@ -548,6 +586,7 @@ export class DateTimePickerModal extends Modal {
 		this.start = "";
 		this.end = "";
 		this.dueDate = null;
+		this.deadlineTime = "";
 		this.reminderOffset = null;
 		this.reminderAbsolute = null;
 		this.repeat = null;
@@ -557,12 +596,15 @@ export class DateTimePickerModal extends Modal {
 
 	private confirm(): void {
 		const reminder = this.reminderOffset !== null ? this.computeReminder(this.reminderOffset) : this.reminderAbsolute;
+		let dueDate = this.dueDate;
+		if (!dueDate && !this.allDay && this.deadlineTime && this.date) dueDate = this.date;
 		this.onConfirm({
 			date: this.date,
 			allDay: this.allDay,
 			start: this.allDay ? null : this.start || null,
 			end: this.allDay ? null : this.end || null,
-			dueDate: this.dueDate,
+			dueDate,
+			deadlineTime: this.allDay ? null : this.deadlineTime || null,
 			reminderOffset: this.reminderOffset,
 			reminder,
 			repeat: this.repeat,

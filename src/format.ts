@@ -23,7 +23,11 @@ export function formatCaptureBody(data: CaptureData): string {
 		}
 		parts.push(token);
 	}
-	if (data.dueDate) parts.push("📅 " + data.dueDate);
+	if (data.dueDate) {
+		let token = "📅 " + data.dueDate;
+		if (data.dueTime) token += " " + data.dueTime;
+		parts.push(token);
+	}
 	if (data.reminder) parts.push("⏰ " + data.reminder);
 	if (data.priority) parts.push(data.priority);
 	for (const raw of data.tags) {
@@ -53,6 +57,7 @@ export interface ParsedCapture {
 	scheduledStart: string | null;
 	scheduledEnd: string | null;
 	dueDate: string | null;
+	dueTime: string | null;
 	reminder: string | null;
 	priority: string;
 	tags: string[];
@@ -82,9 +87,11 @@ export function parseCaptureLine(line: string): ParsedCapture | null {
 	}
 
 	let dueDate: string | null = null;
-	const dueMatch = body.match(/📅\s*(\d{4}-\d{2}-\d{2})/);
+	let dueTime: string | null = null;
+	const dueMatch = body.match(/📅\s*(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}))?/);
 	if (dueMatch) {
 		dueDate = dueMatch[1];
+		dueTime = dueMatch[2] ?? null;
 		body = body.replace(dueMatch[0], " ");
 	}
 
@@ -120,7 +127,7 @@ export function parseCaptureLine(line: string): ParsedCapture | null {
 
 	const title = body.replace(/[ \t]+/g, " ").trim();
 
-	return { prefix, checked, title, scheduledDate, scheduledStart, scheduledEnd, dueDate, reminder, priority, tags, repeat };
+	return { prefix, checked, title, scheduledDate, scheduledStart, scheduledEnd, dueDate, dueTime, reminder, priority, tags, repeat };
 }
 
 /** Normalizes a tag input string into a list of bare tag names. */
