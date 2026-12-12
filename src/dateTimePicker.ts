@@ -68,7 +68,7 @@ export class DateTimePickerModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.modalEl.addClass("sp-todo-modal");
+		this.modalEl.addClass("sp-todo-modal", "sp-todo-dtp-modal");
 		this.contentEl.addClass("sp-todo-dtp");
 		this.render();
 	}

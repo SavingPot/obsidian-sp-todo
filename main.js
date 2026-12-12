@@ -348,7 +348,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.viewMonth = base.getMonth();
   }
   onOpen() {
-    this.modalEl.addClass("sp-todo-modal");
+    this.modalEl.addClass("sp-todo-modal", "sp-todo-dtp-modal");
     this.contentEl.addClass("sp-todo-dtp");
     this.render();
   }

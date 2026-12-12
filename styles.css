@@ -302,11 +302,16 @@
 }
 
 /* Date & time picker (TickTick-style) */
+.modal.sp-todo-dtp-modal {
+	width: min(370px, calc(100vw - 24px));
+	max-width: min(370px, calc(100vw - 24px));
+}
+
 .sp-todo-dtp .sp-dtp-title {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	margin-bottom: 10px;
+	margin-bottom: 8px;
 	font-weight: 600;
 	font-size: 15px;
 }
@@ -319,7 +324,7 @@
 .sp-todo-dtp .sp-dtp-tabs {
 	display: flex;
 	padding: 3px;
-	margin-bottom: 12px;
+	margin-bottom: 8px;
 	border-radius: 10px;
 	background: var(--background-secondary);
 }
@@ -346,15 +351,15 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-around;
-	margin: 10px 0 4px;
+	margin: 8px 0 2px;
 }
 
 .sp-todo-dtp .sp-dtp-quick-btn {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 40px;
-	height: 40px;
+	width: 34px;
+	height: 34px;
 	border: none;
 	border-radius: 50%;
 	background: transparent;
@@ -376,7 +381,7 @@
 	display: grid;
 	grid-template-columns: 1fr auto 1fr;
 	align-items: center;
-	margin: 6px 0;
+	margin: 4px 0;
 }
 
 .sp-todo-dtp .sp-dtp-monthbar-side {
@@ -449,7 +454,10 @@
 .sp-todo-dtp .sp-dtp-grid {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
-	gap: 4px;
+	gap: 0;
+	max-width: 320px;
+	margin-left: auto;
+	margin-right: auto;
 }
 
 .sp-todo-dtp .sp-dtp-weekday {
@@ -464,8 +472,8 @@
 	align-items: center;
 	justify-content: center;
 	justify-self: center;
-	width: 34px;
-	height: 34px;
+	width: 32px;
+	height: 32px;
 	border: none;
 	border-radius: 50%;
 	background: transparent;
@@ -497,7 +505,7 @@
 }
 
 .sp-todo-dtp .sp-dtp-rows {
-	margin-top: 10px;
+	margin-top: 6px;
 	border-top: 1px solid var(--background-modifier-border);
 }
 
@@ -505,7 +513,7 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 9px 4px;
+	padding: 6px 2px;
 	border-bottom: 1px solid var(--background-modifier-border);
 	cursor: pointer;
 }
@@ -601,7 +609,7 @@
 .sp-todo-dtp .sp-dtp-footer {
 	display: flex;
 	gap: 10px;
-	margin-top: 14px;
+	margin-top: 10px;
 }
 
 .sp-todo-dtp .sp-dtp-footer button {
