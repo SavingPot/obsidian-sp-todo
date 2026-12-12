@@ -19,6 +19,8 @@
 	"author": "SavingPot",
 	"license": "MIT",
 	"devDependencies": {
+		"@codemirror/state": "^6.7.6",
+		"@codemirror/view": "^6.43.13",
 		"esbuild": "^0.25.0",
 		"obsidian": "latest",
 		"typescript": "^5.4.5"

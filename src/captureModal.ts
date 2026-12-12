@@ -1,7 +1,7 @@
 import { App, Modal, Notice } from "obsidian";
 import type SpTodoPlugin from "./main";
-import { CaptureData } from "./types";
-import { parseTags } from "./format";
+import { CaptureContext, CaptureData } from "./types";
+import { ParsedCapture, parseTags } from "./format";
 import { addDays, nextMonday, shiftDateTime, toDateString, todayString } from "./dateUtils";
 import { CalendarModal } from "./calendarModal";
 
@@ -16,9 +16,16 @@ interface PriorityChoice {
 	label: string;
 }
 
-/** The one-shot capture dialog: title + category + schedule + reminder + … */
+export interface CaptureEditContext {
+	context: CaptureContext;
+	parsed: ParsedCapture;
+	category: string;
+}
+
+/** The one-shot capture dialog, also reused to edit an existing todo. */
 export class CaptureModal extends Modal {
 	private readonly plugin: SpTodoPlugin;
+	private readonly edit: CaptureEditContext | null;
 
 	private titleValue = "";
 	private category = "";
@@ -27,10 +34,12 @@ export class CaptureModal extends Modal {
 	private startTime = "";
 	private endTime = "";
 	private dueDate: string | null = null;
-	private reminderOffset: number | null = null;
+	private reminder: string | null = null;
+	private reminderPreset: number | null = null;
 	private priority = "";
 	private tagsValue = "";
 	private repeat = "";
+	private checked = false;
 
 	private titleInput: HTMLInputElement | null = null;
 	private categoryBody: HTMLElement | null = null;
@@ -39,17 +48,35 @@ export class CaptureModal extends Modal {
 	private dueBody: HTMLElement | null = null;
 	private reminderBody: HTMLElement | null = null;
 	private priorityBody: HTMLElement | null = null;
+	private completeButton: HTMLButtonElement | null = null;
 
-	constructor(app: App, plugin: SpTodoPlugin) {
+	constructor(app: App, plugin: SpTodoPlugin, edit: CaptureEditContext | null = null) {
 		super(app);
 		this.plugin = plugin;
-		this.category = plugin.settings.defaultCategory || plugin.settings.categories[0]?.name || "";
+		this.edit = edit;
+		if (edit) {
+			const parsed = edit.parsed;
+			this.titleValue = parsed.title;
+			this.category = edit.category;
+			this.scheduledDate = parsed.scheduledDate;
+			this.startTime = parsed.scheduledStart ?? "";
+			this.endTime = parsed.scheduledEnd ?? "";
+			this.allDay = !(parsed.scheduledStart || parsed.scheduledEnd);
+			this.dueDate = parsed.dueDate;
+			this.reminder = parsed.reminder;
+			this.priority = parsed.priority;
+			this.tagsValue = parsed.tags.join(" ");
+			this.repeat = parsed.repeat ?? "";
+			this.checked = parsed.checked;
+		} else {
+			this.category = plugin.settings.defaultCategory || plugin.settings.categories[0]?.name || "";
+		}
 	}
 
 	onOpen(): void {
 		this.modalEl.addClass("sp-todo-modal");
 		this.contentEl.addClass("sp-todo-capture");
-		this.contentEl.createEl("h3", { text: this.plugin.strings.modalTitle });
+		this.contentEl.createEl("h3", { text: this.edit ? this.plugin.strings.editTitle : this.plugin.strings.modalTitle });
 
 		this.renderTitleRow();
 		this.categoryBody = this.row(this.plugin.strings.fieldCategory);
@@ -161,6 +188,7 @@ export class CaptureModal extends Modal {
 
 	private setScheduled(date: string | null): void {
 		this.scheduledDate = date;
+		this.refreshRelativeReminder();
 		this.renderScheduled();
 		this.renderTime();
 		this.renderReminder();
@@ -178,6 +206,7 @@ export class CaptureModal extends Modal {
 		allDayLabel.createSpan({ text: s.timeAllDay });
 		allDayCheck.onchange = () => {
 			this.allDay = allDayCheck.checked;
+			this.refreshRelativeReminder();
 			this.renderTime();
 			this.renderReminder();
 		};
@@ -188,6 +217,8 @@ export class CaptureModal extends Modal {
 			start.value = this.startTime;
 			start.onchange = () => {
 				this.startTime = start.value;
+				this.refreshRelativeReminder();
+				this.renderReminder();
 			};
 			this.timeBody.createSpan({ cls: "sp-todo-muted", text: "~" });
 			const end = this.timeBody.createEl("input", { cls: "sp-todo-time" });
@@ -215,26 +246,47 @@ export class CaptureModal extends Modal {
 		this.renderDue();
 	}
 
+	private presetValue(minutes: number): string | null {
+		const baseDate = this.scheduledDate ?? todayString();
+		const baseTime = !this.allDay && this.startTime ? this.startTime : "09:00";
+		return shiftDateTime(baseDate, baseTime, -minutes);
+	}
+
+	private refreshRelativeReminder(): void {
+		if (this.reminderPreset !== null) {
+			this.reminder = this.presetValue(this.reminderPreset);
+		}
+	}
+
 	private renderReminder(): void {
 		const s = this.plugin.strings;
 		const items: ChipItem[] = [
-			{ label: s.reminderNone, active: this.reminderOffset === null, onClick: () => this.setReminder(null) },
+			{ label: s.reminderNone, active: this.reminderPreset === null && this.reminder === null, onClick: () => this.setReminder(null) },
 		];
 		for (const minutes of this.plugin.settings.reminderPresets) {
 			items.push({
 				label: s.reminderBefore(minutes),
-				active: this.reminderOffset === minutes,
+				active: this.reminderPreset === minutes,
 				onClick: () => this.setReminder(minutes),
 			});
 		}
 		this.chips(this.reminderBody, items);
 		if (this.reminderBody) {
+			if (this.reminder) {
+				this.reminderBody.createDiv({ cls: "sp-todo-value", text: "⏰ " + this.reminder });
+			}
 			this.reminderBody.createDiv({ cls: "sp-todo-muted", text: s.reminderHint });
 		}
 	}
 
 	private setReminder(minutes: number | null): void {
-		this.reminderOffset = minutes;
+		if (minutes === null) {
+			this.reminderPreset = null;
+			this.reminder = null;
+		} else {
+			this.reminderPreset = minutes;
+			this.reminder = this.presetValue(minutes);
+		}
 		this.renderReminder();
 	}
 
@@ -292,10 +344,24 @@ export class CaptureModal extends Modal {
 	}
 
 	private renderFooter(): void {
+		const s = this.plugin.strings;
 		const footer = this.contentEl.createDiv({ cls: "sp-todo-footer" });
-		const cancel = footer.createEl("button", { text: this.plugin.strings.cancel });
+		const left = footer.createDiv({ cls: "sp-todo-footer-left" });
+		const right = footer.createDiv({ cls: "sp-todo-footer-right" });
+
+		if (this.edit) {
+			this.completeButton = left.createEl("button", { text: this.checked ? s.markIncomplete : s.markComplete });
+			this.completeButton.onclick = () => {
+				this.checked = !this.checked;
+				this.completeButton?.setText(this.checked ? s.markIncomplete : s.markComplete);
+			};
+			const del = left.createEl("button", { cls: "mod-warning", text: s.delete });
+			del.onclick = () => void this.deleteExisting();
+		}
+
+		const cancel = right.createEl("button", { text: s.cancel });
 		cancel.onclick = () => this.close();
-		const save = footer.createEl("button", { cls: "mod-cta", text: this.plugin.strings.save });
+		const save = right.createEl("button", { cls: "mod-cta", text: s.save });
 		save.onclick = () => void this.save();
 	}
 
@@ -303,38 +369,41 @@ export class CaptureModal extends Modal {
 		new CalendarModal(this.app, this.plugin.strings, initial, onPick).open();
 	}
 
-	private buildReminder(): string | null {
-		if (this.reminderOffset === null) return null;
-		const baseDate = this.scheduledDate ?? todayString();
-		const baseTime = !this.allDay && this.startTime ? this.startTime : "09:00";
-		return shiftDateTime(baseDate, baseTime, -this.reminderOffset);
-	}
-
-	private async save(): Promise<void> {
-		const title = this.titleValue.trim();
-		if (!title) {
-			new Notice(this.plugin.strings.noticeEmptyTitle);
-			return;
-		}
-		if (!this.category) {
-			new Notice(this.plugin.strings.noticeNoCategory);
-			return;
-		}
-
-		const data: CaptureData = {
-			title,
+	private collect(): CaptureData {
+		return {
+			title: this.titleValue.trim(),
 			category: this.category,
 			scheduledDate: this.scheduledDate,
 			scheduledStart: !this.allDay && this.startTime ? this.startTime : null,
 			scheduledEnd: !this.allDay && this.endTime ? this.endTime : null,
 			dueDate: this.dueDate,
-			reminder: this.buildReminder(),
+			reminder: this.reminder,
 			priority: this.priority,
 			tags: parseTags(this.tagsValue),
 			repeat: this.repeat || null,
 		};
+	}
 
-		const ok = await this.plugin.saveCapture(data);
+	private async deleteExisting(): Promise<void> {
+		if (!this.edit) return;
+		const ok = await this.plugin.deleteCapture(this.edit.context);
+		if (ok) this.close();
+	}
+
+	private async save(): Promise<void> {
+		const data = this.collect();
+		if (!data.title) {
+			new Notice(this.plugin.strings.noticeEmptyTitle);
+			return;
+		}
+		if (!data.category) {
+			new Notice(this.plugin.strings.noticeNoCategory);
+			return;
+		}
+
+		const ok = this.edit
+			? await this.plugin.updateCapture(this.edit.context, data, this.checked)
+			: await this.plugin.saveCapture(data);
 		if (ok) this.close();
 	}
 }

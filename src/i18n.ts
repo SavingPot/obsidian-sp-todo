@@ -4,6 +4,7 @@ export interface SpTodoStrings {
 	cmdCapture: string;
 	ribbonCapture: string;
 	modalTitle: string;
+	editTitle: string;
 	fieldTitle: string;
 	titlePlaceholder: string;
 	fieldCategory: string;
@@ -61,12 +62,26 @@ export interface SpTodoStrings {
 	calendarPrev: string;
 	calendarNext: string;
 	weekdays: string[];
+	pickerTitle: string;
+	pickerSearchPlaceholder: string;
+	pickerEmpty: string;
+	pickerLoading: string;
+	untitled: string;
+	markComplete: string;
+	markIncomplete: string;
+	delete: string;
+	noticeDeleted: string;
+	noticeUpdated: string;
+	noticeLineChanged: string;
+	cmdEditPicker: string;
+	cmdEditCurrent: string;
 }
 
 const en: SpTodoStrings = {
 	cmdCapture: "Capture a todo",
 	ribbonCapture: "Capture a todo",
 	modalTitle: "Capture todo",
+	editTitle: "Edit todo",
 	fieldTitle: "Title",
 	titlePlaceholder: "What needs doing?",
 	fieldCategory: "Category",
@@ -124,12 +139,26 @@ const en: SpTodoStrings = {
 	calendarPrev: "‹",
 	calendarNext: "›",
 	weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+	pickerTitle: "Edit a todo",
+	pickerSearchPlaceholder: "Search todos…",
+	pickerEmpty: "No todos found.",
+	pickerLoading: "Loading…",
+	untitled: "(untitled)",
+	markComplete: "Mark complete",
+	markIncomplete: "Mark incomplete",
+	delete: "Delete",
+	noticeDeleted: "Todo deleted.",
+	noticeUpdated: "Todo updated.",
+	noticeLineChanged: "The line changed elsewhere; nothing was written.",
+	cmdEditPicker: "Edit a todo…",
+	cmdEditCurrent: "Edit the todo on this line",
 };
 
 const zh: SpTodoStrings = {
 	cmdCapture: "捕捉待办",
 	ribbonCapture: "捕捉待办",
 	modalTitle: "捕捉待办",
+	editTitle: "编辑待办",
 	fieldTitle: "标题",
 	titlePlaceholder: "要做什么？",
 	fieldCategory: "分类",
@@ -187,6 +216,19 @@ const zh: SpTodoStrings = {
 	calendarPrev: "‹",
 	calendarNext: "›",
 	weekdays: ["一", "二", "三", "四", "五", "六", "日"],
+	pickerTitle: "编辑待办",
+	pickerSearchPlaceholder: "搜索待办…",
+	pickerEmpty: "没有找到待办。",
+	pickerLoading: "加载中…",
+	untitled: "（无标题）",
+	markComplete: "标记完成",
+	markIncomplete: "取消完成",
+	delete: "删除",
+	noticeDeleted: "已删除待办。",
+	noticeUpdated: "已更新待办。",
+	noticeLineChanged: "该行已在别处变化，未写入。",
+	cmdEditPicker: "编辑待办…",
+	cmdEditCurrent: "编辑当前行的待办",
 };
 
 export function getStrings(lang: Lang): SpTodoStrings {

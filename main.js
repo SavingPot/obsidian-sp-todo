@@ -22,7 +22,7 @@ __export(main_exports, {
   default: () => SpTodoPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian5 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 
 // src/types.ts
 var DEFAULT_SETTINGS = {
@@ -115,9 +115,10 @@ var SpTodoSettingTab = class extends import_obsidian.PluginSettingTab {
 };
 
 // src/format.ts
-function formatCaptureLine(data) {
-  const title = data.title.trim();
-  const parts = ["- [ ] " + title];
+var PRIORITY_CLASS = "[⏬🔽🔼⏫🔺]";
+var TODO_LINE_RE = /^(\s*(?:>\s*)*[-*+]\s+)\[([ xX])\]\s*([\s\S]*)$/;
+function formatCaptureBody(data) {
+  const parts = [data.title.trim()];
   if (data.scheduledDate) {
     let token = "⏳ " + data.scheduledDate;
     if (data.scheduledStart && data.scheduledEnd) {
@@ -136,6 +137,66 @@ function formatCaptureLine(data) {
   }
   if (data.repeat) parts.push("🔁 " + data.repeat);
   return parts.join(" ").replace(/[ \t]+/g, " ").trimEnd();
+}
+function formatCaptureLine(data) {
+  return "- [ ] " + formatCaptureBody(data);
+}
+function formatCaptureWithPrefix(prefix, checked, data) {
+  return `${prefix}[${checked ? "x" : " "}] ${formatCaptureBody(data)}`;
+}
+function parseCaptureLine(line) {
+  var _a;
+  const match = TODO_LINE_RE.exec(line);
+  if (!match) return null;
+  const prefix = match[1];
+  const checked = match[2].toLowerCase() === "x";
+  let body = (_a = match[3]) != null ? _a : "";
+  let repeat = null;
+  const repeatMatch = body.match(/🔁\s*(.*)$/);
+  if (repeatMatch && repeatMatch.index !== void 0) {
+    repeat = repeatMatch[1].trim() || null;
+    body = body.slice(0, repeatMatch.index).trimEnd();
+  }
+  let reminder = null;
+  const reminderMatch = body.match(/⏰\s*(\d{4}-\d{2}-\d{2})\s+(\d{1,2}:\d{2})/);
+  if (reminderMatch) {
+    reminder = `${reminderMatch[1]} ${reminderMatch[2]}`;
+    body = body.replace(reminderMatch[0], " ");
+  }
+  let dueDate = null;
+  const dueMatch = body.match(/📅\s*(\d{4}-\d{2}-\d{2})/);
+  if (dueMatch) {
+    dueDate = dueMatch[1];
+    body = body.replace(dueMatch[0], " ");
+  }
+  let scheduledStart = null;
+  let scheduledEnd = null;
+  const timeMatch = body.match(/\[(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\]/);
+  if (timeMatch) {
+    scheduledStart = timeMatch[1];
+    scheduledEnd = timeMatch[2];
+    body = body.replace(timeMatch[0], " ");
+  }
+  let scheduledDate = null;
+  const schedMatch = body.match(/⏳\s*(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}))?/);
+  if (schedMatch) {
+    scheduledDate = schedMatch[1];
+    if (schedMatch[2] && !scheduledStart) scheduledStart = schedMatch[2];
+    body = body.replace(schedMatch[0], " ");
+  }
+  let priority = "";
+  const priorityMatch = body.match(new RegExp(PRIORITY_CLASS));
+  if (priorityMatch) {
+    priority = priorityMatch[0];
+    body = body.replace(priorityMatch[0], " ");
+  }
+  const tags = [];
+  body = body.replace(/#([^\s#]+)/g, (_match, tag) => {
+    tags.push(tag);
+    return " ";
+  });
+  const title = body.replace(/[ \t]+/g, " ").trim();
+  return { prefix, checked, title, scheduledDate, scheduledStart, scheduledEnd, dueDate, reminder, priority, tags, repeat };
 }
 function parseTags(input) {
   return input.split(/[\s,，]+/).map((tag) => tag.trim().replace(/^#+/, "")).filter((tag) => tag.length > 0);
@@ -187,6 +248,38 @@ async function appendTodoLine(app, path, line) {
     if (retry instanceof import_obsidian2.TFile) return appendToFile(app, retry, line);
     throw error;
   }
+}
+
+// src/editController.ts
+function splitText(text) {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const trailing = text.endsWith(eol);
+  const lines = text.split(eol);
+  if (trailing) lines.pop();
+  return { lines, eol, trailing };
+}
+function joinText(split) {
+  return split.lines.join(split.eol) + (split.trailing ? split.eol : "");
+}
+function findLineIndex(lines, ref) {
+  if (ref.lineNumber >= 0 && ref.lineNumber < lines.length && lines[ref.lineNumber] === ref.originalLine) {
+    return ref.lineNumber;
+  }
+  return lines.indexOf(ref.originalLine);
+}
+function replaceLine(text, ref, newLine) {
+  const split = splitText(text);
+  const index = findLineIndex(split.lines, ref);
+  if (index === -1) return null;
+  split.lines[index] = newLine;
+  return joinText(split);
+}
+function deleteLine(text, ref) {
+  const split = splitText(text);
+  const index = findLineIndex(split.lines, ref);
+  if (index === -1) return null;
+  split.lines.splice(index, 1);
+  return joinText(split);
 }
 
 // src/captureModal.ts
@@ -308,8 +401,8 @@ var CalendarModal = class extends import_obsidian3.Modal {
 
 // src/captureModal.ts
 var CaptureModal = class extends import_obsidian4.Modal {
-  constructor(app, plugin) {
-    var _a;
+  constructor(app, plugin, edit = null) {
+    var _a, _b, _c, _d;
     super(app);
     this.titleValue = "";
     this.category = "";
@@ -318,10 +411,12 @@ var CaptureModal = class extends import_obsidian4.Modal {
     this.startTime = "";
     this.endTime = "";
     this.dueDate = null;
-    this.reminderOffset = null;
+    this.reminder = null;
+    this.reminderPreset = null;
     this.priority = "";
     this.tagsValue = "";
     this.repeat = "";
+    this.checked = false;
     this.titleInput = null;
     this.categoryBody = null;
     this.scheduledBody = null;
@@ -329,13 +424,31 @@ var CaptureModal = class extends import_obsidian4.Modal {
     this.dueBody = null;
     this.reminderBody = null;
     this.priorityBody = null;
+    this.completeButton = null;
     this.plugin = plugin;
-    this.category = plugin.settings.defaultCategory || ((_a = plugin.settings.categories[0]) == null ? void 0 : _a.name) || "";
+    this.edit = edit;
+    if (edit) {
+      const parsed = edit.parsed;
+      this.titleValue = parsed.title;
+      this.category = edit.category;
+      this.scheduledDate = parsed.scheduledDate;
+      this.startTime = (_a = parsed.scheduledStart) != null ? _a : "";
+      this.endTime = (_b = parsed.scheduledEnd) != null ? _b : "";
+      this.allDay = !(parsed.scheduledStart || parsed.scheduledEnd);
+      this.dueDate = parsed.dueDate;
+      this.reminder = parsed.reminder;
+      this.priority = parsed.priority;
+      this.tagsValue = parsed.tags.join(" ");
+      this.repeat = (_c = parsed.repeat) != null ? _c : "";
+      this.checked = parsed.checked;
+    } else {
+      this.category = plugin.settings.defaultCategory || ((_d = plugin.settings.categories[0]) == null ? void 0 : _d.name) || "";
+    }
   }
   onOpen() {
     this.modalEl.addClass("sp-todo-modal");
     this.contentEl.addClass("sp-todo-capture");
-    this.contentEl.createEl("h3", { text: this.plugin.strings.modalTitle });
+    this.contentEl.createEl("h3", { text: this.edit ? this.plugin.strings.editTitle : this.plugin.strings.modalTitle });
     this.renderTitleRow();
     this.categoryBody = this.row(this.plugin.strings.fieldCategory);
     this.scheduledBody = this.row(this.plugin.strings.fieldScheduled);
@@ -438,6 +551,7 @@ var CaptureModal = class extends import_obsidian4.Modal {
   }
   setScheduled(date) {
     this.scheduledDate = date;
+    this.refreshRelativeReminder();
     this.renderScheduled();
     this.renderTime();
     this.renderReminder();
@@ -453,6 +567,7 @@ var CaptureModal = class extends import_obsidian4.Modal {
     allDayLabel.createSpan({ text: s.timeAllDay });
     allDayCheck.onchange = () => {
       this.allDay = allDayCheck.checked;
+      this.refreshRelativeReminder();
       this.renderTime();
       this.renderReminder();
     };
@@ -462,6 +577,8 @@ var CaptureModal = class extends import_obsidian4.Modal {
       start.value = this.startTime;
       start.onchange = () => {
         this.startTime = start.value;
+        this.refreshRelativeReminder();
+        this.renderReminder();
       };
       this.timeBody.createSpan({ cls: "sp-todo-muted", text: "~" });
       const end = this.timeBody.createEl("input", { cls: "sp-todo-time" });
@@ -486,25 +603,45 @@ var CaptureModal = class extends import_obsidian4.Modal {
     this.dueDate = date;
     this.renderDue();
   }
+  presetValue(minutes) {
+    var _a;
+    const baseDate = (_a = this.scheduledDate) != null ? _a : todayString();
+    const baseTime = !this.allDay && this.startTime ? this.startTime : "09:00";
+    return shiftDateTime(baseDate, baseTime, -minutes);
+  }
+  refreshRelativeReminder() {
+    if (this.reminderPreset !== null) {
+      this.reminder = this.presetValue(this.reminderPreset);
+    }
+  }
   renderReminder() {
     const s = this.plugin.strings;
     const items = [
-      { label: s.reminderNone, active: this.reminderOffset === null, onClick: () => this.setReminder(null) }
+      { label: s.reminderNone, active: this.reminderPreset === null && this.reminder === null, onClick: () => this.setReminder(null) }
     ];
     for (const minutes of this.plugin.settings.reminderPresets) {
       items.push({
         label: s.reminderBefore(minutes),
-        active: this.reminderOffset === minutes,
+        active: this.reminderPreset === minutes,
         onClick: () => this.setReminder(minutes)
       });
     }
     this.chips(this.reminderBody, items);
     if (this.reminderBody) {
+      if (this.reminder) {
+        this.reminderBody.createDiv({ cls: "sp-todo-value", text: "⏰ " + this.reminder });
+      }
       this.reminderBody.createDiv({ cls: "sp-todo-muted", text: s.reminderHint });
     }
   }
   setReminder(minutes) {
-    this.reminderOffset = minutes;
+    if (minutes === null) {
+      this.reminderPreset = null;
+      this.reminder = null;
+    } else {
+      this.reminderPreset = minutes;
+      this.reminder = this.presetValue(minutes);
+    }
     this.renderReminder();
   }
   renderPriority() {
@@ -558,54 +695,205 @@ var CaptureModal = class extends import_obsidian4.Modal {
     };
   }
   renderFooter() {
+    const s = this.plugin.strings;
     const footer = this.contentEl.createDiv({ cls: "sp-todo-footer" });
-    const cancel = footer.createEl("button", { text: this.plugin.strings.cancel });
+    const left = footer.createDiv({ cls: "sp-todo-footer-left" });
+    const right = footer.createDiv({ cls: "sp-todo-footer-right" });
+    if (this.edit) {
+      this.completeButton = left.createEl("button", { text: this.checked ? s.markIncomplete : s.markComplete });
+      this.completeButton.onclick = () => {
+        var _a;
+        this.checked = !this.checked;
+        (_a = this.completeButton) == null ? void 0 : _a.setText(this.checked ? s.markIncomplete : s.markComplete);
+      };
+      const del = left.createEl("button", { cls: "mod-warning", text: s.delete });
+      del.onclick = () => void this.deleteExisting();
+    }
+    const cancel = right.createEl("button", { text: s.cancel });
     cancel.onclick = () => this.close();
-    const save = footer.createEl("button", { cls: "mod-cta", text: this.plugin.strings.save });
+    const save = right.createEl("button", { cls: "mod-cta", text: s.save });
     save.onclick = () => void this.save();
   }
   openCalendar(initial, onPick) {
     new CalendarModal(this.app, this.plugin.strings, initial, onPick).open();
   }
-  buildReminder() {
-    var _a;
-    if (this.reminderOffset === null) return null;
-    const baseDate = (_a = this.scheduledDate) != null ? _a : todayString();
-    const baseTime = !this.allDay && this.startTime ? this.startTime : "09:00";
-    return shiftDateTime(baseDate, baseTime, -this.reminderOffset);
-  }
-  async save() {
-    const title = this.titleValue.trim();
-    if (!title) {
-      new import_obsidian4.Notice(this.plugin.strings.noticeEmptyTitle);
-      return;
-    }
-    if (!this.category) {
-      new import_obsidian4.Notice(this.plugin.strings.noticeNoCategory);
-      return;
-    }
-    const data = {
-      title,
+  collect() {
+    return {
+      title: this.titleValue.trim(),
       category: this.category,
       scheduledDate: this.scheduledDate,
       scheduledStart: !this.allDay && this.startTime ? this.startTime : null,
       scheduledEnd: !this.allDay && this.endTime ? this.endTime : null,
       dueDate: this.dueDate,
-      reminder: this.buildReminder(),
+      reminder: this.reminder,
       priority: this.priority,
       tags: parseTags(this.tagsValue),
       repeat: this.repeat || null
     };
-    const ok = await this.plugin.saveCapture(data);
+  }
+  async deleteExisting() {
+    if (!this.edit) return;
+    const ok = await this.plugin.deleteCapture(this.edit.context);
+    if (ok) this.close();
+  }
+  async save() {
+    const data = this.collect();
+    if (!data.title) {
+      new import_obsidian4.Notice(this.plugin.strings.noticeEmptyTitle);
+      return;
+    }
+    if (!data.category) {
+      new import_obsidian4.Notice(this.plugin.strings.noticeNoCategory);
+      return;
+    }
+    const ok = this.edit ? await this.plugin.updateCapture(this.edit.context, data, this.checked) : await this.plugin.saveCapture(data);
     if (ok) this.close();
   }
 };
+
+// src/todoPicker.ts
+var import_obsidian5 = require("obsidian");
+var TodoPickerModal = class extends import_obsidian5.Modal {
+  constructor(app, plugin, onPick) {
+    super(app);
+    this.query = "";
+    this.entries = [];
+    this.listEl = null;
+    this.plugin = plugin;
+    this.onPick = onPick;
+  }
+  onOpen() {
+    this.modalEl.addClass("sp-todo-modal");
+    this.contentEl.addClass("sp-todo-picker");
+    this.contentEl.createEl("h3", { text: this.plugin.strings.pickerTitle });
+    const search = this.contentEl.createEl("input", { cls: "sp-todo-picker-search" });
+    search.type = "search";
+    search.placeholder = this.plugin.strings.pickerSearchPlaceholder;
+    search.oninput = () => {
+      this.query = search.value;
+      this.renderList();
+    };
+    this.listEl = this.contentEl.createDiv({ cls: "sp-todo-picker-list" });
+    this.listEl.createDiv({ cls: "sp-todo-muted", text: this.plugin.strings.pickerLoading });
+    void this.load().then(() => search.focus());
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+  async load() {
+    this.entries = await this.plugin.collectTodos();
+    this.renderList();
+  }
+  renderList() {
+    if (!this.listEl) return;
+    this.listEl.empty();
+    const query = this.query.trim().toLowerCase();
+    const filtered = query ? this.entries.filter((entry) => entry.parsed.title.toLowerCase().includes(query)) : this.entries;
+    if (filtered.length === 0) {
+      this.listEl.createDiv({ cls: "sp-todo-muted", text: this.plugin.strings.pickerEmpty });
+      return;
+    }
+    for (const entry of filtered) {
+      const row = this.listEl.createDiv({ cls: "sp-todo-picker-row" });
+      row.createSpan({
+        cls: entry.parsed.checked ? "sp-todo-picker-check is-done" : "sp-todo-picker-check",
+        text: entry.parsed.checked ? "✓" : "○"
+      });
+      row.createSpan({
+        cls: entry.parsed.checked ? "sp-todo-picker-title is-done" : "sp-todo-picker-title",
+        text: entry.parsed.title || this.plugin.strings.untitled
+      });
+      const meta = this.metaText(entry.parsed);
+      if (meta) row.createSpan({ cls: "sp-todo-picker-meta", text: meta });
+      row.createSpan({ cls: "sp-todo-picker-cat", text: entry.category });
+      row.onclick = () => {
+        this.close();
+        this.onPick(entry);
+      };
+    }
+  }
+  metaText(parsed) {
+    const parts = [];
+    if (parsed.scheduledDate) parts.push("⏳ " + parsed.scheduledDate);
+    if (parsed.dueDate) parts.push("📅 " + parsed.dueDate);
+    return parts.join("  ");
+  }
+};
+
+// src/editorAction.ts
+var import_state = require("@codemirror/state");
+var import_view = require("@codemirror/view");
+var import_obsidian6 = require("obsidian");
+var SpTodoActionWidget = class extends import_view.WidgetType {
+  constructor(lineNumber, onOpen) {
+    super();
+    this.lineNumber = lineNumber;
+    this.onOpen = onOpen;
+  }
+  eq(other) {
+    return other.lineNumber === this.lineNumber;
+  }
+  toDOM() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "sp-todo-inline-btn";
+    button.setAttribute("aria-label", "SP Todo");
+    (0, import_obsidian6.setIcon)(button, "pencil");
+    button.onclick = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.onOpen(this.lineNumber);
+    };
+    return button;
+  }
+  ignoreEvent() {
+    return true;
+  }
+};
+function buildDecorations(view, onOpen, isEnabled) {
+  const builder = new import_state.RangeSetBuilder();
+  if (!isEnabled(view)) return builder.finish();
+  for (const range of view.visibleRanges) {
+    let position = range.from;
+    while (position <= range.to) {
+      const line = view.state.doc.lineAt(position);
+      if (TODO_LINE_RE.test(line.text)) {
+        builder.add(
+          line.to,
+          line.to,
+          import_view.Decoration.widget({ widget: new SpTodoActionWidget(line.number - 1, onOpen), side: 1 })
+        );
+      }
+      if (line.to >= range.to) break;
+      position = line.to + 1;
+    }
+  }
+  return builder.finish();
+}
+function createSpTodoActionExtension(onOpen, isEnabled) {
+  return import_view.ViewPlugin.fromClass(
+    class {
+      constructor(view) {
+        this.decorations = buildDecorations(view, onOpen, isEnabled);
+      }
+      update(update) {
+        if (update.docChanged || update.viewportChanged) {
+          this.decorations = buildDecorations(update.view, onOpen, isEnabled);
+        }
+      }
+    },
+    {
+      decorations: (value) => value.decorations
+    }
+  );
+}
 
 // src/i18n.ts
 var en = {
   cmdCapture: "Capture a todo",
   ribbonCapture: "Capture a todo",
   modalTitle: "Capture todo",
+  editTitle: "Edit todo",
   fieldTitle: "Title",
   titlePlaceholder: "What needs doing?",
   fieldCategory: "Category",
@@ -662,12 +950,26 @@ var en = {
   calendarToday: "Today",
   calendarPrev: "‹",
   calendarNext: "›",
-  weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+  weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+  pickerTitle: "Edit a todo",
+  pickerSearchPlaceholder: "Search todos…",
+  pickerEmpty: "No todos found.",
+  pickerLoading: "Loading…",
+  untitled: "(untitled)",
+  markComplete: "Mark complete",
+  markIncomplete: "Mark incomplete",
+  delete: "Delete",
+  noticeDeleted: "Todo deleted.",
+  noticeUpdated: "Todo updated.",
+  noticeLineChanged: "The line changed elsewhere; nothing was written.",
+  cmdEditPicker: "Edit a todo…",
+  cmdEditCurrent: "Edit the todo on this line"
 };
 var zh = {
   cmdCapture: "捕捉待办",
   ribbonCapture: "捕捉待办",
   modalTitle: "捕捉待办",
+  editTitle: "编辑待办",
   fieldTitle: "标题",
   titlePlaceholder: "要做什么？",
   fieldCategory: "分类",
@@ -724,7 +1026,20 @@ var zh = {
   calendarToday: "今天",
   calendarPrev: "‹",
   calendarNext: "›",
-  weekdays: ["一", "二", "三", "四", "五", "六", "日"]
+  weekdays: ["一", "二", "三", "四", "五", "六", "日"],
+  pickerTitle: "编辑待办",
+  pickerSearchPlaceholder: "搜索待办…",
+  pickerEmpty: "没有找到待办。",
+  pickerLoading: "加载中…",
+  untitled: "（无标题）",
+  markComplete: "标记完成",
+  markIncomplete: "取消完成",
+  delete: "删除",
+  noticeDeleted: "已删除待办。",
+  noticeUpdated: "已更新待办。",
+  noticeLineChanged: "该行已在别处变化，未写入。",
+  cmdEditPicker: "编辑待办…",
+  cmdEditCurrent: "编辑当前行的待办"
 };
 function getStrings(lang) {
   return lang === "zh" ? zh : en;
@@ -734,7 +1049,7 @@ function detectLang(locale) {
 }
 
 // src/main.ts
-var SpTodoPlugin = class extends import_obsidian5.Plugin {
+var SpTodoPlugin = class extends import_obsidian7.Plugin {
   constructor() {
     super(...arguments);
     this.settings = DEFAULT_SETTINGS;
@@ -742,7 +1057,7 @@ var SpTodoPlugin = class extends import_obsidian5.Plugin {
   }
   async onload() {
     await this.loadSettings();
-    this.strings = getStrings(detectLang(import_obsidian5.moment.locale() || "en"));
+    this.strings = getStrings(detectLang(import_obsidian7.moment.locale() || "en"));
     this.addSettingTab(new SpTodoSettingTab(this.app, this));
     this.addRibbonIcon("list-plus", this.strings.ribbonCapture, () => this.openCapture());
     this.addCommand({
@@ -750,9 +1065,79 @@ var SpTodoPlugin = class extends import_obsidian5.Plugin {
       name: this.strings.cmdCapture,
       callback: () => this.openCapture()
     });
+    this.addCommand({
+      id: "edit-todo-picker",
+      name: this.strings.cmdEditPicker,
+      callback: () => this.openPicker()
+    });
+    this.addCommand({
+      id: "edit-current-todo",
+      name: this.strings.cmdEditCurrent,
+      editorCallback: (editor) => this.openEditForLine(editor.getCursor().line)
+    });
+    this.registerEditorExtension(
+      createSpTodoActionExtension(
+        (lineNumber) => this.openEditForLine(lineNumber),
+        (view) => {
+          var _a;
+          const info = view.state.field(import_obsidian7.editorInfoField, false);
+          const path = (_a = info == null ? void 0 : info.file) == null ? void 0 : _a.path;
+          return !!path && this.isInCategoryFolder(path);
+        }
+      )
+    );
   }
   openCapture() {
     new CaptureModal(this.app, this).open();
+  }
+  openPicker() {
+    new TodoPickerModal(this.app, this, (entry) => {
+      const context = {
+        filePath: entry.file.path,
+        lineNumber: entry.lineNumber,
+        originalLine: entry.originalLine,
+        prefix: entry.parsed.prefix,
+        checked: entry.parsed.checked
+      };
+      new CaptureModal(this.app, this, { context, parsed: entry.parsed, category: entry.category }).open();
+    }).open();
+  }
+  openEditForLine(lineNumber) {
+    var _a, _b, _c, _d;
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian7.MarkdownView);
+    const file = view == null ? void 0 : view.file;
+    if (!view || !file) return;
+    const line = view.editor.getLine(lineNumber);
+    const parsed = parseCaptureLine(line);
+    if (!parsed) return;
+    const category = (_d = (_c = (_a = this.categoryNameForPath(file.path)) != null ? _a : this.settings.defaultCategory) != null ? _c : (_b = this.settings.categories[0]) == null ? void 0 : _b.name) != null ? _d : "";
+    const context = {
+      filePath: file.path,
+      lineNumber,
+      originalLine: line,
+      prefix: parsed.prefix,
+      checked: parsed.checked
+    };
+    new CaptureModal(this.app, this, { context, parsed, category }).open();
+  }
+  /** Every todo across the configured category files. */
+  async collectTodos() {
+    const entries = [];
+    for (const category of this.settings.categories) {
+      if (!category.name) continue;
+      const path = this.resolveTargetPath(category.name);
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (!(file instanceof import_obsidian7.TFile)) continue;
+      const content = await this.app.vault.read(file);
+      const lines = content.split(/\r?\n/);
+      lines.forEach((line, index) => {
+        const parsed = parseCaptureLine(line);
+        if (parsed) {
+          entries.push({ file, category: category.name, lineNumber: index, originalLine: line, parsed });
+        }
+      });
+    }
+    return entries;
   }
   async loadSettings() {
     const stored = await this.loadData();
@@ -765,34 +1150,101 @@ var SpTodoPlugin = class extends import_obsidian5.Plugin {
   async saveSettings() {
     await this.saveData(this.settings);
   }
-  /** Writes a captured todo and returns true on success. */
+  /** Appends a new captured todo and returns true on success. */
   async saveCapture(data) {
     try {
-      const category = this.settings.categories.find((item) => item.name === data.category);
-      const fileName = category ? category.file : data.category;
-      const path = resolveCategoryPath(this.settings.folder, fileName);
+      const path = this.resolveTargetPath(data.category);
       const line = formatCaptureLine(data);
       const file = await appendTodoLine(this.app, path, line);
-      new import_obsidian5.Notice(this.strings.noticeSaved(file.basename));
+      new import_obsidian7.Notice(this.strings.noticeSaved(file.basename));
       if (this.settings.openAfterCapture) {
-        await this.revealCapture(file);
+        await this.revealFile(file);
       }
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      new import_obsidian5.Notice(`SP Todo: ${message}`);
+      this.notifyError(error);
       return false;
     }
   }
-  async revealCapture(file) {
+  /** Rewrites (or moves) the todo referenced by `context`. */
+  async updateCapture(context, data, checked) {
+    try {
+      const newLine = formatCaptureWithPrefix(context.prefix, checked, data);
+      const targetPath = this.resolveTargetPath(data.category);
+      if ((0, import_obsidian7.normalizePath)(targetPath) === (0, import_obsidian7.normalizePath)(context.filePath)) {
+        const file = this.app.vault.getAbstractFileByPath(context.filePath);
+        if (!(file instanceof import_obsidian7.TFile)) throw new Error("file missing");
+        const content = await this.app.vault.read(file);
+        const next = replaceLine(
+          content,
+          { lineNumber: context.lineNumber, originalLine: context.originalLine },
+          newLine
+        );
+        if (next === null) {
+          new import_obsidian7.Notice(this.strings.noticeLineChanged);
+          return false;
+        }
+        await this.app.vault.modify(file, next);
+      } else {
+        const removed = await this.removeLineByRef(context);
+        if (!removed) {
+          new import_obsidian7.Notice(this.strings.noticeLineChanged);
+          return false;
+        }
+        await appendTodoLine(this.app, targetPath, newLine);
+      }
+      new import_obsidian7.Notice(this.strings.noticeUpdated);
+      return true;
+    } catch (error) {
+      this.notifyError(error);
+      return false;
+    }
+  }
+  async deleteCapture(context) {
+    const removed = await this.removeLineByRef(context);
+    new import_obsidian7.Notice(removed ? this.strings.noticeDeleted : this.strings.noticeLineChanged);
+    return removed;
+  }
+  async removeLineByRef(context) {
+    const file = this.app.vault.getAbstractFileByPath(context.filePath);
+    if (!(file instanceof import_obsidian7.TFile)) return false;
+    const content = await this.app.vault.read(file);
+    const next = deleteLine(content, { lineNumber: context.lineNumber, originalLine: context.originalLine });
+    if (next === null) return false;
+    await this.app.vault.modify(file, next);
+    return true;
+  }
+  resolveTargetPath(categoryName) {
+    const category = this.settings.categories.find((item) => item.name === categoryName);
+    const fileName = category ? category.file || category.name : categoryName;
+    return resolveCategoryPath(this.settings.folder, fileName);
+  }
+  categoryNameForPath(path) {
+    for (const category of this.settings.categories) {
+      const categoryPath = resolveCategoryPath(this.settings.folder, category.file || category.name);
+      if ((0, import_obsidian7.normalizePath)(categoryPath) === (0, import_obsidian7.normalizePath)(path)) return category.name;
+    }
+    return null;
+  }
+  isInCategoryFolder(path) {
+    const folder = (this.settings.folder || "").replace(/^\/+|\/+$/g, "");
+    if (!folder) return false;
+    const normalized = (0, import_obsidian7.normalizePath)(path);
+    return normalized === folder || normalized.startsWith(folder + "/");
+  }
+  async revealFile(file) {
     const leaf = this.app.workspace.getLeaf(false);
     await leaf.openFile(file);
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian5.MarkdownView);
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian7.MarkdownView);
     if (view) {
       const editor = view.editor;
       const lastLine = editor.lineCount() - 1;
       editor.setCursor({ line: lastLine, ch: editor.getLine(lastLine).length });
       editor.scrollIntoView({ from: { line: lastLine, ch: 0 }, to: { line: lastLine, ch: 0 } }, true);
     }
+  }
+  notifyError(error) {
+    const message = error instanceof Error ? error.message : String(error);
+    new import_obsidian7.Notice(`SP Todo: ${message}`);
   }
 };

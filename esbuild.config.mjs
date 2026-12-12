@@ -1,11 +1,18 @@
 import esbuild from "esbuild";
+import { builtinModules } from "node:module";
 
 const prod = process.argv[2] === "production";
 
 const ctx = await esbuild.context({
 	entryPoints: ["src/main.ts"],
 	bundle: true,
-	external: ["obsidian"],
+	external: [
+		"obsidian",
+		"electron",
+		"@codemirror/state",
+		"@codemirror/view",
+		...builtinModules,
+	],
 	format: "cjs",
 	target: "es2018",
 	charset: "utf8",

@@ -47,3 +47,12 @@ export interface CaptureData {
 	/** Recurrence as Tasks text, e.g. "every week", or null. */
 	repeat: string | null;
 }
+
+/** Where an existing todo lives, captured when its edit dialog opens. */
+export interface CaptureContext {
+	filePath: string;
+	lineNumber: number;
+	originalLine: string;
+	prefix: string;
+	checked: boolean;
+}
