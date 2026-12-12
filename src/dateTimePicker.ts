@@ -7,6 +7,7 @@ export interface DateTimeValue {
 	allDay: boolean;
 	start: string | null;
 	end: string | null;
+	dueDate: string | null;
 	reminderOffset: number | null;
 	reminder: string | null;
 	repeat: string | null;
@@ -16,14 +17,13 @@ export interface DateTimePickerOptions {
 	dateOnly?: boolean;
 }
 
-type PanelKey = "time" | "reminder" | "repeat";
+type PanelKey = "time" | "reminder" | "repeat" | "due";
 
 const REMINDER_PRESETS = [0, 5, 15, 30, 60, 1440];
 
 /**
  * A TickTick-style date/time picker: 日期 / 时间段 tabs, quick chips, a month
- * calendar (centered ‹ month › header + 展开), and 时间 / 提醒 / 重复 rows.
- * Also used in date-only mode.
+ * calendar, and 时间 / 提醒 / 重复 / 死线 rows that open floating submenus.
  */
 export class DateTimePickerModal extends Modal {
 	private readonly strings: SpTodoStrings;
@@ -36,10 +36,15 @@ export class DateTimePickerModal extends Modal {
 	private allDay: boolean;
 	private start: string;
 	private end: string;
+	private dueDate: string | null;
+	private dueViewYear: number;
+	private dueViewMonth: number;
 	private reminderOffset: number | null;
 	private reminderAbsolute: string | null;
 	private repeat: string | null;
+
 	private popup: FloatingPopup | null = null;
+	private currentPanel: PanelKey | null = null;
 	private pendingReminder: number | null = null;
 
 	constructor(
@@ -57,6 +62,7 @@ export class DateTimePickerModal extends Modal {
 		this.allDay = this.dateOnly ? true : initial.allDay;
 		this.start = initial.start ?? "";
 		this.end = initial.end ?? "";
+		this.dueDate = initial.dueDate;
 		this.reminderAbsolute = initial.reminder ?? null;
 		this.reminderOffset = this.dateOnly ? null : initial.reminderOffset;
 		this.repeat = initial.repeat ?? null;
@@ -66,6 +72,9 @@ export class DateTimePickerModal extends Modal {
 		const base = parseDateString(initial.date) ?? new Date();
 		this.viewYear = base.getFullYear();
 		this.viewMonth = base.getMonth();
+		const dueBase = parseDateString(initial.dueDate) ?? base;
+		this.dueViewYear = dueBase.getFullYear();
+		this.dueViewMonth = dueBase.getMonth();
 	}
 
 	onOpen(): void {
@@ -127,13 +136,14 @@ export class DateTimePickerModal extends Modal {
 		}
 
 		const grid = contentEl.createDiv({ cls: "sp-dtp-grid" });
-		this.renderGrid(grid, this.viewYear, this.viewMonth);
+		this.renderGrid(grid, this.viewYear, this.viewMonth, this.date, (dateStr) => this.setDate(dateStr));
 
 		if (!this.dateOnly) {
 			const rows = contentEl.createDiv({ cls: "sp-dtp-rows" });
 			this.renderRow(rows, "clock", s.fieldTime, this.timeSummary(), "time");
 			this.renderRow(rows, "bell", s.fieldReminder, this.reminderSummary(), "reminder");
 			this.renderRow(rows, "repeat", s.fieldRepeat, this.repeatSummary(), "repeat");
+			this.renderRow(rows, "calendar", s.fieldDue, this.dueSummary(), "due");
 		}
 
 		const footer = contentEl.createDiv({ cls: "sp-dtp-footer" });
@@ -143,7 +153,13 @@ export class DateTimePickerModal extends Modal {
 		confirm.onclick = () => this.confirm();
 	}
 
-	private renderGrid(grid: HTMLElement, year: number, month: number): void {
+	private renderGrid(
+		grid: HTMLElement,
+		year: number,
+		month: number,
+		selected: string | null,
+		onPick: (dateStr: string) => void
+	): void {
 		const first = new Date(year, month, 1);
 		const offset = first.getDay(); // Sunday-first
 		const startDate = addDays(first, -offset);
@@ -156,8 +172,8 @@ export class DateTimePickerModal extends Modal {
 			cell.tabIndex = 0;
 			if (day.getMonth() !== month) cell.addClass("is-muted");
 			if (dateStr === today) cell.addClass("is-today");
-			if (dateStr === this.date) cell.addClass("is-selected");
-			cell.onclick = () => this.setDate(dateStr);
+			if (dateStr === selected) cell.addClass("is-selected");
+			cell.onclick = () => onPick(dateStr);
 		}
 	}
 
@@ -182,17 +198,32 @@ export class DateTimePickerModal extends Modal {
 			if (this.popup === popup) this.popup = null;
 		});
 		this.popup = popup;
+		this.currentPanel = key;
 		const width = Math.min(trigger.getBoundingClientRect().width, window.innerWidth - 16);
 		if (width > 0) popup.container.setCssStyles({ width: `${width}px` });
-		if (key === "time") this.renderTimePanel(popup.container);
-		else if (key === "reminder") this.renderReminderPanel(popup.container);
-		else this.renderRepeatPanel(popup.container);
+		this.renderPanel(key, popup.container);
 		popup.position();
+	}
+
+	private renderPanel(key: PanelKey, container: HTMLElement): void {
+		if (key === "time") this.renderTimePanel(container);
+		else if (key === "reminder") this.renderReminderPanel(container);
+		else if (key === "repeat") this.renderRepeatPanel(container);
+		else this.renderDuePanel(container);
+	}
+
+	private refreshPopup(): void {
+		if (!this.popup || !this.currentPanel) return;
+		const container = this.popup.container;
+		container.empty();
+		this.renderPanel(this.currentPanel, container);
+		this.popup.position();
 	}
 
 	private closePopup(): void {
 		this.popup?.close();
 		this.popup = null;
+		this.currentPanel = null;
 	}
 
 	private renderTimePanel(parent: HTMLElement): void {
@@ -224,7 +255,12 @@ export class DateTimePickerModal extends Modal {
 
 		const list = panel.createDiv({ cls: "sp-dtp-timelist" });
 		for (const time of this.timeOptions()) {
-			const item = list.createDiv({ cls: "sp-dtp-timeitem" + (time === this.start ? " is-selected" : ""), text: time });
+			const selected = time === this.start;
+			const item = list.createDiv({ cls: "sp-dtp-timeitem" + (selected ? " is-selected" : ""), text: time });
+			if (selected) {
+				const check = item.createSpan({ cls: "sp-dtp-timecheck" });
+				setIcon(check, "check");
+			}
 			item.onclick = () => {
 				if (this.applyStartTime(time)) {
 					this.closePopup();
@@ -269,8 +305,6 @@ export class DateTimePickerModal extends Modal {
 	private renderReminderPanel(parent: HTMLElement): void {
 		const s = this.strings;
 		const panel = parent.createDiv({ cls: "sp-dtp-menu" });
-		this.menuHeader(panel, "bell", s.fieldReminder);
-
 		const list = panel.createDiv({ cls: "sp-dtp-menu-list" });
 		const choices: { value: number | null; label: string }[] = [
 			{ value: null, label: s.reminderNone },
@@ -314,8 +348,6 @@ export class DateTimePickerModal extends Modal {
 	private renderRepeatPanel(parent: HTMLElement): void {
 		const s = this.strings;
 		const panel = parent.createDiv({ cls: "sp-dtp-menu" });
-		this.menuHeader(panel, "repeat", s.fieldRepeat);
-
 		const base = parseDateString(this.date ?? "") ?? new Date();
 		const weekdayLabel = s.lang === "zh" ? `周${s.weekdays[base.getDay()]}` : s.weekdays[base.getDay()];
 		const dayLabel = s.lang === "zh" ? `${base.getDate()}日` : `day ${base.getDate()}`;
@@ -363,12 +395,44 @@ export class DateTimePickerModal extends Modal {
 		}
 	}
 
-	private menuHeader(parent: HTMLElement, icon: string, label: string): void {
-		const header = parent.createDiv({ cls: "sp-dtp-menu-header" });
-		const iconEl = header.createSpan({ cls: "sp-dtp-menu-icon" });
-		setIcon(iconEl, icon);
-		header.createSpan({ text: label });
-		header.createSpan({ cls: "sp-dtp-menu-caret", text: "▾" });
+	private renderDuePanel(parent: HTMLElement): void {
+		const s = this.strings;
+		const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-duepanel" });
+
+		const bar = panel.createDiv({ cls: "sp-dtp-monthbar" });
+		bar.createDiv({ cls: "sp-dtp-monthbar-side" });
+		const center = bar.createDiv({ cls: "sp-dtp-monthcenter" });
+		this.navButton(center, s.calendarPrev, () => this.shiftDueMonth(-1));
+		center.createDiv({ cls: "sp-dtp-month", text: s.monthLabel(this.dueViewYear, this.dueViewMonth + 1) });
+		this.navButton(center, s.calendarNext, () => this.shiftDueMonth(1));
+		bar.createDiv({ cls: "sp-dtp-monthbar-side is-end" });
+
+		const weekdays = panel.createDiv({ cls: "sp-dtp-weekdays" });
+		for (const label of s.weekdays) {
+			weekdays.createDiv({ cls: "sp-dtp-weekday", text: label });
+		}
+
+		const grid = panel.createDiv({ cls: "sp-dtp-grid" });
+		this.renderGrid(grid, this.dueViewYear, this.dueViewMonth, this.dueDate, (dateStr) => {
+			this.dueDate = dateStr;
+			this.closePopup();
+			this.render();
+		});
+
+		const footer = panel.createDiv({ cls: "sp-dtp-menu-footer" });
+		const clear = footer.createEl("button", { text: s.clear });
+		clear.onclick = () => {
+			this.dueDate = null;
+			this.closePopup();
+			this.render();
+		};
+	}
+
+	private shiftDueMonth(delta: number): void {
+		const next = new Date(this.dueViewYear, this.dueViewMonth + delta, 1);
+		this.dueViewYear = next.getFullYear();
+		this.dueViewMonth = next.getMonth();
+		this.refreshPopup();
 	}
 
 	private quickButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
@@ -412,9 +476,15 @@ export class DateTimePickerModal extends Modal {
 				return s.repeatMonthly;
 			case "every year":
 				return s.repeatYearly;
+			case "every weekday":
+				return s.workday;
 			default:
 				return s.repeatNone;
 		}
+	}
+
+	private dueSummary(): string {
+		return this.dueDate ?? this.strings.dueNone;
 	}
 
 	private baseTime(): string {
@@ -456,6 +526,7 @@ export class DateTimePickerModal extends Modal {
 		this.allDay = true;
 		this.start = "";
 		this.end = "";
+		this.dueDate = null;
 		this.reminderOffset = null;
 		this.reminderAbsolute = null;
 		this.repeat = null;
@@ -470,6 +541,7 @@ export class DateTimePickerModal extends Modal {
 			allDay: this.allDay,
 			start: this.allDay ? null : this.start || null,
 			end: this.allDay ? null : this.end || null,
+			dueDate: this.dueDate,
 			reminderOffset: this.reminderOffset,
 			reminder,
 			repeat: this.repeat,

@@ -327,9 +327,10 @@ function shiftDateTime(date, time, minutes) {
 var REMINDER_PRESETS = [0, 5, 15, 30, 60, 1440];
 var DateTimePickerModal = class extends import_obsidian3.Modal {
   constructor(app, strings, initial, options, onConfirm) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     super(app);
     this.popup = null;
+    this.currentPanel = null;
     this.pendingReminder = null;
     this.strings = strings;
     this.dateOnly = options.dateOnly === true;
@@ -338,6 +339,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.allDay = this.dateOnly ? true : initial.allDay;
     this.start = (_a = initial.start) != null ? _a : "";
     this.end = (_b = initial.end) != null ? _b : "";
+    this.dueDate = initial.dueDate;
     this.reminderAbsolute = (_c = initial.reminder) != null ? _c : null;
     this.reminderOffset = this.dateOnly ? null : initial.reminderOffset;
     this.repeat = (_d = initial.repeat) != null ? _d : null;
@@ -347,6 +349,9 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     const base = (_e = parseDateString(initial.date)) != null ? _e : /* @__PURE__ */ new Date();
     this.viewYear = base.getFullYear();
     this.viewMonth = base.getMonth();
+    const dueBase = (_f = parseDateString(initial.dueDate)) != null ? _f : base;
+    this.dueViewYear = dueBase.getFullYear();
+    this.dueViewMonth = dueBase.getMonth();
   }
   onOpen() {
     this.modalEl.addClass("sp-todo-modal", "sp-todo-dtp-modal");
@@ -399,12 +404,13 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       weekdays.createDiv({ cls: "sp-dtp-weekday", text: label });
     }
     const grid = contentEl.createDiv({ cls: "sp-dtp-grid" });
-    this.renderGrid(grid, this.viewYear, this.viewMonth);
+    this.renderGrid(grid, this.viewYear, this.viewMonth, this.date, (dateStr) => this.setDate(dateStr));
     if (!this.dateOnly) {
       const rows = contentEl.createDiv({ cls: "sp-dtp-rows" });
       this.renderRow(rows, "clock", s.fieldTime, this.timeSummary(), "time");
       this.renderRow(rows, "bell", s.fieldReminder, this.reminderSummary(), "reminder");
       this.renderRow(rows, "repeat", s.fieldRepeat, this.repeatSummary(), "repeat");
+      this.renderRow(rows, "calendar", s.fieldDue, this.dueSummary(), "due");
     }
     const footer = contentEl.createDiv({ cls: "sp-dtp-footer" });
     const clear = footer.createEl("button", { text: s.clear });
@@ -412,7 +418,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     const confirm = footer.createEl("button", { cls: "mod-cta", text: s.confirm });
     confirm.onclick = () => this.confirm();
   }
-  renderGrid(grid, year, month) {
+  renderGrid(grid, year, month, selected, onPick) {
     const first = new Date(year, month, 1);
     const offset = first.getDay();
     const startDate = addDays(first, -offset);
@@ -425,8 +431,8 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       cell.tabIndex = 0;
       if (day.getMonth() !== month) cell.addClass("is-muted");
       if (dateStr === today) cell.addClass("is-today");
-      if (dateStr === this.date) cell.addClass("is-selected");
-      cell.onclick = () => this.setDate(dateStr);
+      if (dateStr === selected) cell.addClass("is-selected");
+      cell.onclick = () => onPick(dateStr);
     }
   }
   renderRow(parent, icon, label, value, key) {
@@ -450,17 +456,30 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       if (this.popup === popup) this.popup = null;
     });
     this.popup = popup;
+    this.currentPanel = key;
     const width = Math.min(trigger.getBoundingClientRect().width, window.innerWidth - 16);
     if (width > 0) popup.container.setCssStyles({ width: `${width}px` });
-    if (key === "time") this.renderTimePanel(popup.container);
-    else if (key === "reminder") this.renderReminderPanel(popup.container);
-    else this.renderRepeatPanel(popup.container);
+    this.renderPanel(key, popup.container);
     popup.position();
+  }
+  renderPanel(key, container) {
+    if (key === "time") this.renderTimePanel(container);
+    else if (key === "reminder") this.renderReminderPanel(container);
+    else if (key === "repeat") this.renderRepeatPanel(container);
+    else this.renderDuePanel(container);
+  }
+  refreshPopup() {
+    if (!this.popup || !this.currentPanel) return;
+    const container = this.popup.container;
+    container.empty();
+    this.renderPanel(this.currentPanel, container);
+    this.popup.position();
   }
   closePopup() {
     var _a;
     (_a = this.popup) == null ? void 0 : _a.close();
     this.popup = null;
+    this.currentPanel = null;
   }
   renderTimePanel(parent) {
     const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-timepanel" });
@@ -489,7 +508,12 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     };
     const list = panel.createDiv({ cls: "sp-dtp-timelist" });
     for (const time of this.timeOptions()) {
-      const item = list.createDiv({ cls: "sp-dtp-timeitem" + (time === this.start ? " is-selected" : ""), text: time });
+      const selected = time === this.start;
+      const item = list.createDiv({ cls: "sp-dtp-timeitem" + (selected ? " is-selected" : ""), text: time });
+      if (selected) {
+        const check = item.createSpan({ cls: "sp-dtp-timecheck" });
+        (0, import_obsidian3.setIcon)(check, "check");
+      }
       item.onclick = () => {
         if (this.applyStartTime(time)) {
           this.closePopup();
@@ -530,7 +554,6 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
   renderReminderPanel(parent) {
     const s = this.strings;
     const panel = parent.createDiv({ cls: "sp-dtp-menu" });
-    this.menuHeader(panel, "bell", s.fieldReminder);
     const list = panel.createDiv({ cls: "sp-dtp-menu-list" });
     const choices = [
       { value: null, label: s.reminderNone },
@@ -573,7 +596,6 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     var _a, _b;
     const s = this.strings;
     const panel = parent.createDiv({ cls: "sp-dtp-menu" });
-    this.menuHeader(panel, "repeat", s.fieldRepeat);
     const base = (_b = parseDateString((_a = this.date) != null ? _a : "")) != null ? _b : /* @__PURE__ */ new Date();
     const weekdayLabel = s.lang === "zh" ? `周${s.weekdays[base.getDay()]}` : s.weekdays[base.getDay()];
     const dayLabel = s.lang === "zh" ? `${base.getDate()}日` : `day ${base.getDate()}`;
@@ -617,12 +639,39 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       };
     }
   }
-  menuHeader(parent, icon, label) {
-    const header = parent.createDiv({ cls: "sp-dtp-menu-header" });
-    const iconEl = header.createSpan({ cls: "sp-dtp-menu-icon" });
-    (0, import_obsidian3.setIcon)(iconEl, icon);
-    header.createSpan({ text: label });
-    header.createSpan({ cls: "sp-dtp-menu-caret", text: "▾" });
+  renderDuePanel(parent) {
+    const s = this.strings;
+    const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-duepanel" });
+    const bar = panel.createDiv({ cls: "sp-dtp-monthbar" });
+    bar.createDiv({ cls: "sp-dtp-monthbar-side" });
+    const center = bar.createDiv({ cls: "sp-dtp-monthcenter" });
+    this.navButton(center, s.calendarPrev, () => this.shiftDueMonth(-1));
+    center.createDiv({ cls: "sp-dtp-month", text: s.monthLabel(this.dueViewYear, this.dueViewMonth + 1) });
+    this.navButton(center, s.calendarNext, () => this.shiftDueMonth(1));
+    bar.createDiv({ cls: "sp-dtp-monthbar-side is-end" });
+    const weekdays = panel.createDiv({ cls: "sp-dtp-weekdays" });
+    for (const label of s.weekdays) {
+      weekdays.createDiv({ cls: "sp-dtp-weekday", text: label });
+    }
+    const grid = panel.createDiv({ cls: "sp-dtp-grid" });
+    this.renderGrid(grid, this.dueViewYear, this.dueViewMonth, this.dueDate, (dateStr) => {
+      this.dueDate = dateStr;
+      this.closePopup();
+      this.render();
+    });
+    const footer = panel.createDiv({ cls: "sp-dtp-menu-footer" });
+    const clear = footer.createEl("button", { text: s.clear });
+    clear.onclick = () => {
+      this.dueDate = null;
+      this.closePopup();
+      this.render();
+    };
+  }
+  shiftDueMonth(delta) {
+    const next = new Date(this.dueViewYear, this.dueViewMonth + delta, 1);
+    this.dueViewYear = next.getFullYear();
+    this.dueViewMonth = next.getMonth();
+    this.refreshPopup();
   }
   quickButton(parent, icon, label, onClick) {
     const el = parent.createEl("div", { cls: "sp-dtp-quick-btn" });
@@ -661,9 +710,15 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
         return s.repeatMonthly;
       case "every year":
         return s.repeatYearly;
+      case "every weekday":
+        return s.workday;
       default:
         return s.repeatNone;
     }
+  }
+  dueSummary() {
+    var _a;
+    return (_a = this.dueDate) != null ? _a : this.strings.dueNone;
   }
   baseTime() {
     return !this.allDay && this.start ? this.start : "09:00";
@@ -699,6 +754,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.allDay = true;
     this.start = "";
     this.end = "";
+    this.dueDate = null;
     this.reminderOffset = null;
     this.reminderAbsolute = null;
     this.repeat = null;
@@ -712,6 +768,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       allDay: this.allDay,
       start: this.allDay ? null : this.start || null,
       end: this.allDay ? null : this.end || null,
+      dueDate: this.dueDate,
       reminderOffset: this.reminderOffset,
       reminder,
       repeat: this.repeat
@@ -788,7 +845,6 @@ var CaptureModal = class extends import_obsidian4.Modal {
     this.titleInput = null;
     this.categoryBody = null;
     this.scheduleButton = null;
-    this.dueButton = null;
     this.priorityBody = null;
     this.completeButton = null;
     this.plugin = plugin;
@@ -818,7 +874,6 @@ var CaptureModal = class extends import_obsidian4.Modal {
     this.renderTitleRow();
     this.categoryBody = this.row(this.plugin.strings.fieldCategory);
     this.renderScheduleRow();
-    this.renderDueRow();
     this.priorityBody = this.row(this.plugin.strings.fieldPriority);
     this.renderTagsRow();
     this.renderFooter();
@@ -866,12 +921,6 @@ var CaptureModal = class extends import_obsidian4.Modal {
     this.scheduleButton = body.createEl("button", { cls: "sp-todo-field-btn" });
     this.scheduleButton.setText(this.summarizeSchedule());
     this.scheduleButton.onclick = () => this.openDateTimePicker();
-  }
-  renderDueRow() {
-    const body = this.row(this.plugin.strings.fieldDue);
-    this.dueButton = body.createEl("button", { cls: "sp-todo-field-btn" });
-    this.dueButton.setText(this.summarizeDue());
-    this.dueButton.onclick = () => this.openDuePicker();
   }
   renderCategory() {
     const categories = this.plugin.settings.categories.filter((category) => category.name.length > 0);
@@ -973,11 +1022,8 @@ var CaptureModal = class extends import_obsidian4.Modal {
     }
     if (this.reminder) text += " · ⏰";
     if (this.repeat) text += " · " + this.repeatLabel(this.repeat);
+    if (this.dueDate) text += " · 📅 " + this.dueDate;
     return text;
-  }
-  summarizeDue() {
-    var _a;
-    return (_a = this.dueDate) != null ? _a : this.plugin.strings.dueNone;
   }
   openDateTimePicker() {
     new DateTimePickerModal(
@@ -988,6 +1034,7 @@ var CaptureModal = class extends import_obsidian4.Modal {
         allDay: this.allDay,
         start: this.startTime || null,
         end: this.endTime || null,
+        dueDate: this.dueDate,
         reminderOffset: this.reminderOffset,
         reminder: this.reminder,
         repeat: this.repeat || null
@@ -999,23 +1046,11 @@ var CaptureModal = class extends import_obsidian4.Modal {
         this.allDay = value.allDay;
         this.startTime = (_a = value.start) != null ? _a : "";
         this.endTime = (_b = value.end) != null ? _b : "";
+        this.dueDate = value.dueDate;
         this.reminderOffset = value.reminderOffset;
         this.reminder = value.reminder;
         this.repeat = (_c = value.repeat) != null ? _c : "";
         (_d = this.scheduleButton) == null ? void 0 : _d.setText(this.summarizeSchedule());
-      }
-    ).open();
-  }
-  openDuePicker() {
-    new DateTimePickerModal(
-      this.app,
-      this.plugin.strings,
-      { date: this.dueDate, allDay: true, start: null, end: null, reminderOffset: null, reminder: null, repeat: null },
-      { dateOnly: true },
-      (value) => {
-        var _a;
-        this.dueDate = value.date;
-        (_a = this.dueButton) == null ? void 0 : _a.setText(this.summarizeDue());
       }
     ).open();
   }
@@ -1201,7 +1236,7 @@ var en = {
   titlePlaceholder: "What needs doing?",
   fieldCategory: "Category",
   noCategory: "No categories configured — add one in the plugin settings.",
-  fieldScheduled: "Scheduled",
+  fieldScheduled: "Set time",
   chipToday: "Today",
   chipTomorrow: "Tomorrow",
   chipDayAfter: "In 2 days",
@@ -1303,7 +1338,7 @@ var zh = {
   titlePlaceholder: "要做什么？",
   fieldCategory: "分类",
   noCategory: "尚未配置分类——请在插件设置里添加。",
-  fieldScheduled: "执行日",
+  fieldScheduled: "设置时间",
   chipToday: "今天",
   chipTomorrow: "明天",
   chipDayAfter: "后天",

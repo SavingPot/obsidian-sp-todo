@@ -749,6 +749,9 @@
 }
 
 .sp-todo-dtp .sp-dtp-timeitem {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 	padding: 7px 12px;
 	font-size: 13px;
 	cursor: pointer;
@@ -760,7 +763,18 @@
 
 .sp-todo-dtp .sp-dtp-timeitem.is-selected {
 	background: var(--background-modifier-hover);
+	color: var(--text-accent);
 	font-weight: 600;
+}
+
+.sp-todo-dtp .sp-dtp-timecheck {
+	display: inline-flex;
+	color: var(--text-accent);
+}
+
+.sp-todo-dtp .sp-dtp-timecheck svg {
+	width: 15px;
+	height: 15px;
 }
 
 /* Floating submenu (popover) anchored to a row */

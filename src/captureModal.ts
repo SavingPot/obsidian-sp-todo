@@ -43,7 +43,6 @@ export class CaptureModal extends Modal {
 	private titleInput: HTMLInputElement | null = null;
 	private categoryBody: HTMLElement | null = null;
 	private scheduleButton: HTMLButtonElement | null = null;
-	private dueButton: HTMLButtonElement | null = null;
 	private priorityBody: HTMLElement | null = null;
 	private completeButton: HTMLButtonElement | null = null;
 
@@ -78,7 +77,6 @@ export class CaptureModal extends Modal {
 		this.renderTitleRow();
 		this.categoryBody = this.row(this.plugin.strings.fieldCategory);
 		this.renderScheduleRow();
-		this.renderDueRow();
 		this.priorityBody = this.row(this.plugin.strings.fieldPriority);
 		this.renderTagsRow();
 		this.renderFooter();
@@ -132,13 +130,6 @@ export class CaptureModal extends Modal {
 		this.scheduleButton = body.createEl("button", { cls: "sp-todo-field-btn" });
 		this.scheduleButton.setText(this.summarizeSchedule());
 		this.scheduleButton.onclick = () => this.openDateTimePicker();
-	}
-
-	private renderDueRow(): void {
-		const body = this.row(this.plugin.strings.fieldDue);
-		this.dueButton = body.createEl("button", { cls: "sp-todo-field-btn" });
-		this.dueButton.setText(this.summarizeDue());
-		this.dueButton.onclick = () => this.openDuePicker();
 	}
 
 	private renderCategory(): void {
@@ -247,11 +238,8 @@ export class CaptureModal extends Modal {
 		}
 		if (this.reminder) text += " · ⏰";
 		if (this.repeat) text += " · " + this.repeatLabel(this.repeat);
+		if (this.dueDate) text += " · 📅 " + this.dueDate;
 		return text;
-	}
-
-	private summarizeDue(): string {
-		return this.dueDate ?? this.plugin.strings.dueNone;
 	}
 
 	private openDateTimePicker(): void {
@@ -263,6 +251,7 @@ export class CaptureModal extends Modal {
 				allDay: this.allDay,
 				start: this.startTime || null,
 				end: this.endTime || null,
+				dueDate: this.dueDate,
 				reminderOffset: this.reminderOffset,
 				reminder: this.reminder,
 				repeat: this.repeat || null,
@@ -273,23 +262,11 @@ export class CaptureModal extends Modal {
 				this.allDay = value.allDay;
 				this.startTime = value.start ?? "";
 				this.endTime = value.end ?? "";
+				this.dueDate = value.dueDate;
 				this.reminderOffset = value.reminderOffset;
 				this.reminder = value.reminder;
 				this.repeat = value.repeat ?? "";
 				this.scheduleButton?.setText(this.summarizeSchedule());
-			}
-		).open();
-	}
-
-	private openDuePicker(): void {
-		new DateTimePickerModal(
-			this.app,
-			this.plugin.strings,
-			{ date: this.dueDate, allDay: true, start: null, end: null, reminderOffset: null, reminder: null, repeat: null },
-			{ dateOnly: true },
-			(value) => {
-				this.dueDate = value.date;
-				this.dueButton?.setText(this.summarizeDue());
 			}
 		).open();
 	}
