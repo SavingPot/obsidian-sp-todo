@@ -657,7 +657,7 @@
 }
 
 .sp-todo-dtp .sp-dtp-menu-list {
-	max-height: 220px;
+	max-height: min(360px, 55vh);
 	overflow-y: auto;
 }
 
@@ -744,7 +744,7 @@
 }
 
 .sp-todo-dtp .sp-dtp-timelist {
-	max-height: 200px;
+	max-height: min(360px, 55vh);
 	overflow-y: auto;
 }
 
