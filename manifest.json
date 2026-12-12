@@ -1,0 +1,10 @@
+{
+	"id": "sp-todo",
+	"name": "SP Todo",
+	"version": "0.1.0",
+	"minAppVersion": "1.0.0",
+	"description": "A fast capture dialog that writes Tasks-style todos into per-category files.",
+	"author": "SavingPot",
+	"authorUrl": "https://github.com/SavingPot",
+	"isDesktopOnly": false
+}

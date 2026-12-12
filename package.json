@@ -1,0 +1,26 @@
+{
+	"name": "obsidian-sp-todo",
+	"version": "0.1.0",
+	"description": "Obsidian plugin: a fast capture dialog that appends Tasks-style todos to per-category files.",
+	"main": "main.js",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "node esbuild.config.mjs production",
+		"test": "node -e \"require('fs').mkdirSync('.tmp-test',{recursive:true})\" && node -e \"require('esbuild').buildSync({entryPoints:['tests/format.test.ts'],outfile:'.tmp-test/format.test.js',platform:'node',format:'cjs',bundle:true})\" && node .tmp-test/format.test.js",
+		"version": "node version-bump.mjs && git add manifest.json versions.json"
+	},
+	"keywords": [
+		"obsidian",
+		"plugin",
+		"todo",
+		"tasks",
+		"capture"
+	],
+	"author": "SavingPot",
+	"license": "MIT",
+	"devDependencies": {
+		"esbuild": "^0.25.0",
+		"obsidian": "latest",
+		"typescript": "^5.4.5"
+	}
+}
