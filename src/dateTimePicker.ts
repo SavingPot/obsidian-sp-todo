@@ -46,6 +46,7 @@ export class DateTimePickerModal extends Modal {
 	private popup: FloatingPopup | null = null;
 	private currentPanel: PanelKey | null = null;
 	private pendingReminder: number | null = null;
+	private startInput: HTMLInputElement | null = null;
 
 	constructor(
 		app: App,
@@ -140,7 +141,7 @@ export class DateTimePickerModal extends Modal {
 
 		if (!this.dateOnly) {
 			const rows = contentEl.createDiv({ cls: "sp-dtp-rows" });
-			this.renderRow(rows, "clock", s.fieldTime, this.timeSummary(), "time");
+			this.renderTimeRow(rows);
 			this.renderRow(rows, "bell", s.fieldReminder, this.reminderSummary(), "reminder");
 			this.renderRow(rows, "repeat", s.fieldRepeat, this.repeatSummary(), "repeat");
 			this.renderRow(rows, "calendar", s.fieldDue, this.dueSummary(), "due");
@@ -175,6 +176,50 @@ export class DateTimePickerModal extends Modal {
 			if (dateStr === selected) cell.addClass("is-selected");
 			cell.onclick = () => onPick(dateStr);
 		}
+	}
+
+	private renderTimeRow(parent: HTMLElement): void {
+		const row = parent.createDiv({ cls: "sp-dtp-row sp-dtp-timerow" });
+		const icon = row.createSpan({ cls: "sp-dtp-row-icon" });
+		setIcon(icon, "clock");
+		const input = row.createEl("input", { cls: "sp-dtp-timerow-input" });
+		input.type = "text";
+		input.placeholder = this.strings.timeAllDay;
+		input.value = this.allDay ? "" : this.start;
+		const openMenu = () => {
+			if (!this.popup || this.popup.trigger !== row) this.openRowMenu("time", row);
+		};
+		input.onfocus = openMenu;
+		input.onclick = openMenu;
+		const commit = () => {
+			if (this.applyStartTime(input.value)) {
+				input.value = this.start;
+			} else {
+				input.value = this.allDay ? "" : this.start;
+			}
+		};
+		input.onkeydown = (event) => {
+			if (event.key === "Enter") {
+				event.preventDefault();
+				commit();
+				this.closePopup();
+				this.render();
+			}
+		};
+		input.onblur = () => {
+			commit();
+			if (!this.popup) this.render();
+		};
+		const clear = row.createSpan({ cls: "sp-dtp-timerow-clear", text: "×" });
+		clear.onclick = (event) => {
+			event.stopPropagation();
+			this.allDay = true;
+			this.start = "";
+			this.end = "";
+			this.closePopup();
+			this.render();
+		};
+		this.startInput = input;
 	}
 
 	private renderRow(parent: HTMLElement, icon: string, label: string, value: string, key: PanelKey): void {
@@ -228,34 +273,9 @@ export class DateTimePickerModal extends Modal {
 
 	private renderTimePanel(parent: HTMLElement): void {
 		const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-timepanel" });
-
-		const box = panel.createDiv({ cls: "sp-dtp-timebox" });
-		const icon = box.createSpan({ cls: "sp-dtp-timebox-icon" });
-		setIcon(icon, "clock");
-		const input = box.createEl("input", { cls: "sp-dtp-timebox-input" });
-		input.type = "text";
-		input.placeholder = "HH:mm";
-		input.value = this.start || "";
-		input.onchange = () => {
-			if (this.applyStartTime(input.value)) {
-				this.closePopup();
-				this.render();
-			} else {
-				input.value = this.start;
-			}
-		};
-		const clear = box.createDiv({ cls: "sp-dtp-timebox-clear", text: "×" });
-		clear.onclick = () => {
-			this.allDay = true;
-			this.start = "";
-			this.end = "";
-			this.closePopup();
-			this.render();
-		};
-
 		const list = panel.createDiv({ cls: "sp-dtp-timelist" });
 		for (const time of this.timeOptions()) {
-			const selected = time === this.start;
+			const selected = !this.allDay && time === this.start;
 			const item = list.createDiv({ cls: "sp-dtp-timeitem" + (selected ? " is-selected" : ""), text: time });
 			if (selected) {
 				const check = item.createSpan({ cls: "sp-dtp-timecheck" });
@@ -263,6 +283,7 @@ export class DateTimePickerModal extends Modal {
 			}
 			item.onclick = () => {
 				if (this.applyStartTime(time)) {
+					if (this.startInput) this.startInput.value = this.start;
 					this.closePopup();
 					this.render();
 				}

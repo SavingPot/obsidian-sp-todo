@@ -332,6 +332,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.popup = null;
     this.currentPanel = null;
     this.pendingReminder = null;
+    this.startInput = null;
     this.strings = strings;
     this.dateOnly = options.dateOnly === true;
     this.onConfirm = onConfirm;
@@ -407,7 +408,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.renderGrid(grid, this.viewYear, this.viewMonth, this.date, (dateStr) => this.setDate(dateStr));
     if (!this.dateOnly) {
       const rows = contentEl.createDiv({ cls: "sp-dtp-rows" });
-      this.renderRow(rows, "clock", s.fieldTime, this.timeSummary(), "time");
+      this.renderTimeRow(rows);
       this.renderRow(rows, "bell", s.fieldReminder, this.reminderSummary(), "reminder");
       this.renderRow(rows, "repeat", s.fieldRepeat, this.repeatSummary(), "repeat");
       this.renderRow(rows, "calendar", s.fieldDue, this.dueSummary(), "due");
@@ -434,6 +435,49 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       if (dateStr === selected) cell.addClass("is-selected");
       cell.onclick = () => onPick(dateStr);
     }
+  }
+  renderTimeRow(parent) {
+    const row = parent.createDiv({ cls: "sp-dtp-row sp-dtp-timerow" });
+    const icon = row.createSpan({ cls: "sp-dtp-row-icon" });
+    (0, import_obsidian3.setIcon)(icon, "clock");
+    const input = row.createEl("input", { cls: "sp-dtp-timerow-input" });
+    input.type = "text";
+    input.placeholder = this.strings.timeAllDay;
+    input.value = this.allDay ? "" : this.start;
+    const openMenu = () => {
+      if (!this.popup || this.popup.trigger !== row) this.openRowMenu("time", row);
+    };
+    input.onfocus = openMenu;
+    input.onclick = openMenu;
+    const commit = () => {
+      if (this.applyStartTime(input.value)) {
+        input.value = this.start;
+      } else {
+        input.value = this.allDay ? "" : this.start;
+      }
+    };
+    input.onkeydown = (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        commit();
+        this.closePopup();
+        this.render();
+      }
+    };
+    input.onblur = () => {
+      commit();
+      if (!this.popup) this.render();
+    };
+    const clear = row.createSpan({ cls: "sp-dtp-timerow-clear", text: "×" });
+    clear.onclick = (event) => {
+      event.stopPropagation();
+      this.allDay = true;
+      this.start = "";
+      this.end = "";
+      this.closePopup();
+      this.render();
+    };
+    this.startInput = input;
   }
   renderRow(parent, icon, label, value, key) {
     const row = parent.createDiv({ cls: "sp-dtp-row" });
@@ -483,32 +527,9 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
   }
   renderTimePanel(parent) {
     const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-timepanel" });
-    const box = panel.createDiv({ cls: "sp-dtp-timebox" });
-    const icon = box.createSpan({ cls: "sp-dtp-timebox-icon" });
-    (0, import_obsidian3.setIcon)(icon, "clock");
-    const input = box.createEl("input", { cls: "sp-dtp-timebox-input" });
-    input.type = "text";
-    input.placeholder = "HH:mm";
-    input.value = this.start || "";
-    input.onchange = () => {
-      if (this.applyStartTime(input.value)) {
-        this.closePopup();
-        this.render();
-      } else {
-        input.value = this.start;
-      }
-    };
-    const clear = box.createDiv({ cls: "sp-dtp-timebox-clear", text: "×" });
-    clear.onclick = () => {
-      this.allDay = true;
-      this.start = "";
-      this.end = "";
-      this.closePopup();
-      this.render();
-    };
     const list = panel.createDiv({ cls: "sp-dtp-timelist" });
     for (const time of this.timeOptions()) {
-      const selected = time === this.start;
+      const selected = !this.allDay && time === this.start;
       const item = list.createDiv({ cls: "sp-dtp-timeitem" + (selected ? " is-selected" : ""), text: time });
       if (selected) {
         const check = item.createSpan({ cls: "sp-dtp-timecheck" });
@@ -516,6 +537,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       }
       item.onclick = () => {
         if (this.applyStartTime(time)) {
+          if (this.startInput) this.startInput.value = this.start;
           this.closePopup();
           this.render();
         }
