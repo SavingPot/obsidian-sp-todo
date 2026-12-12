@@ -84,6 +84,8 @@ export interface SpTodoStrings {
 	quickTonight: string;
 	clear: string;
 	confirm: string;
+	expand: string;
+	collapse: string;
 	reminderAtTime: string;
 	reminderLabel: (minutes: number) => string;
 	monthLabel: (year: number, month1: number) => string;
@@ -174,6 +176,8 @@ const en: SpTodoStrings = {
 	quickTonight: "Tonight",
 	clear: "Clear",
 	confirm: "OK",
+	expand: "Expand",
+	collapse: "Collapse",
 	reminderAtTime: "On time",
 	reminderLabel: (minutes) =>
 		minutes === 0
@@ -274,6 +278,8 @@ const zh: SpTodoStrings = {
 	quickTonight: "今晚",
 	clear: "清除",
 	confirm: "确定",
+	expand: "展开",
+	collapse: "收起",
 	reminderAtTime: "准时",
 	reminderLabel: (minutes) =>
 		minutes === 0

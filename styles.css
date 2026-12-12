@@ -373,10 +373,26 @@
 }
 
 .sp-todo-dtp .sp-dtp-monthbar {
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	margin: 6px 0;
+}
+
+.sp-todo-dtp .sp-dtp-monthbar-side {
+	min-width: 0;
+}
+
+.sp-todo-dtp .sp-dtp-monthbar-side.is-end {
+	display: flex;
+	justify-content: flex-end;
+}
+
+.sp-todo-dtp .sp-dtp-monthcenter {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	margin: 6px 0;
+	justify-content: center;
+	gap: 8px;
 }
 
 .sp-todo-dtp .sp-dtp-month {
@@ -385,10 +401,25 @@
 	color: var(--text-normal);
 }
 
-.sp-todo-dtp .sp-dtp-monthnav {
-	display: flex;
-	align-items: center;
-	gap: 2px;
+.sp-todo-dtp .sp-dtp-expand {
+	padding: 2px 4px;
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.sp-todo-dtp .sp-dtp-expand:hover {
+	color: var(--text-normal);
+}
+
+.sp-todo-dtp .sp-dtp-nextmonth-label {
+	margin-top: 10px;
+	text-align: center;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--text-muted);
 }
 
 .sp-todo-dtp .sp-dtp-nav-btn {
@@ -418,7 +449,7 @@
 .sp-todo-dtp .sp-dtp-grid {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
-	gap: 2px;
+	gap: 6px;
 }
 
 .sp-todo-dtp .sp-dtp-weekday {
@@ -429,10 +460,10 @@
 }
 
 .sp-todo-dtp .sp-dtp-day {
-	height: 36px;
+	height: 40px;
 	border: none;
-	border-radius: 50%;
-	background: transparent;
+	border-radius: 999px;
+	background: var(--background-secondary);
 	color: var(--text-normal);
 	font-size: 13px;
 	cursor: pointer;

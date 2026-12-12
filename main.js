@@ -386,17 +386,18 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.quickButton(quick, "calendar-plus", s.quickNextWeek, () => this.setDate(toDateString(addDays(/* @__PURE__ */ new Date(), 7))));
     this.quickButton(quick, "moon", s.quickTonight, () => this.tonight());
     const bar = contentEl.createDiv({ cls: "sp-dtp-monthbar" });
-    bar.createDiv({ cls: "sp-dtp-month", text: s.monthLabel(this.viewYear, this.viewMonth + 1) });
-    const nav = bar.createDiv({ cls: "sp-dtp-monthnav" });
-    this.navButton(nav, "chevron-left", s.calendarPrev, () => this.shiftMonth(-1));
-    this.navButton(nav, "circle", s.calendarToday, () => this.setDate(todayString()));
-    this.navButton(nav, "chevron-right", s.calendarNext, () => this.shiftMonth(1));
+    bar.createDiv({ cls: "sp-dtp-monthbar-side" });
+    const center = bar.createDiv({ cls: "sp-dtp-monthcenter" });
+    this.navButton(center, "chevron-left", s.calendarPrev, () => this.shiftMonth(-1));
+    center.createDiv({ cls: "sp-dtp-month", text: s.monthLabel(this.viewYear, this.viewMonth + 1) });
+    this.navButton(center, "chevron-right", s.calendarNext, () => this.shiftMonth(1));
+    bar.createDiv({ cls: "sp-dtp-monthbar-side is-end" });
     const weekdays = contentEl.createDiv({ cls: "sp-dtp-weekdays" });
     for (const label of s.weekdays) {
       weekdays.createDiv({ cls: "sp-dtp-weekday", text: label });
     }
     const grid = contentEl.createDiv({ cls: "sp-dtp-grid" });
-    this.renderGrid(grid);
+    this.renderGrid(grid, this.viewYear, this.viewMonth);
     if (!this.dateOnly) {
       const rows = contentEl.createDiv({ cls: "sp-dtp-rows" });
       this.renderRow(rows, "clock", s.fieldTime, this.timeSummary(), "time");
@@ -412,8 +413,8 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     const confirm = footer.createEl("button", { cls: "mod-cta", text: s.confirm });
     confirm.onclick = () => this.confirm();
   }
-  renderGrid(grid) {
-    const first = new Date(this.viewYear, this.viewMonth, 1);
+  renderGrid(grid, year, month) {
+    const first = new Date(year, month, 1);
     const offset = first.getDay();
     const startDate = addDays(first, -offset);
     const today = todayString();
@@ -421,7 +422,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       const day = addDays(startDate, i);
       const dateStr = toDateString(day);
       const cell = grid.createEl("button", { cls: "sp-dtp-day", text: String(day.getDate()) });
-      if (day.getMonth() !== this.viewMonth) cell.addClass("is-muted");
+      if (day.getMonth() !== month) cell.addClass("is-muted");
       if (dateStr === today) cell.addClass("is-today");
       if (dateStr === this.date) cell.addClass("is-selected");
       cell.onclick = () => this.setDate(dateStr);
@@ -1134,6 +1135,8 @@ var en = {
   quickTonight: "Tonight",
   clear: "Clear",
   confirm: "OK",
+  expand: "Expand",
+  collapse: "Collapse",
   reminderAtTime: "On time",
   reminderLabel: (minutes) => minutes === 0 ? "On time" : minutes % 1440 === 0 ? `${minutes / 1440}d before` : minutes % 60 === 0 ? `${minutes / 60}h before` : `${minutes}m before`,
   monthLabel: (year, month1) => {
@@ -1227,6 +1230,8 @@ var zh = {
   quickTonight: "今晚",
   clear: "清除",
   confirm: "确定",
+  expand: "展开",
+  collapse: "收起",
   reminderAtTime: "准时",
   reminderLabel: (minutes) => minutes === 0 ? "准时" : minutes % 1440 === 0 ? `提前${minutes / 1440}天` : minutes % 60 === 0 ? `提前${minutes / 60}小时` : `提前${minutes}分`,
   monthLabel: (year, month1) => `${year}年${month1}月`,
