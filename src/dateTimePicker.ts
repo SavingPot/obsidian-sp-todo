@@ -108,15 +108,15 @@ export class DateTimePickerModal extends Modal {
 		const quick = contentEl.createDiv({ cls: "sp-dtp-quick" });
 		this.quickButton(quick, "sun", s.quickToday, () => this.setDate(todayString()));
 		this.quickButton(quick, "sunrise", s.quickTomorrow, () => this.setDate(toDateString(addDays(new Date(), 1))));
+		this.quickButton(quick, "sunset", s.quickDayAfter, () => this.setDate(toDateString(addDays(new Date(), 2))));
 		this.quickButton(quick, "calendar-plus", s.quickNextWeek, () => this.setDate(toDateString(addDays(new Date(), 7))));
-		this.quickButton(quick, "moon", s.quickTonight, () => this.tonight());
 
 		const bar = contentEl.createDiv({ cls: "sp-dtp-monthbar" });
 		bar.createDiv({ cls: "sp-dtp-monthbar-side" });
 		const center = bar.createDiv({ cls: "sp-dtp-monthcenter" });
-		this.navButton(center, "chevron-left", s.calendarPrev, () => this.shiftMonth(-1));
+		this.navButton(center, s.calendarPrev, () => this.shiftMonth(-1));
 		center.createDiv({ cls: "sp-dtp-month", text: s.monthLabel(this.viewYear, this.viewMonth + 1) });
-		this.navButton(center, "chevron-right", s.calendarNext, () => this.shiftMonth(1));
+		this.navButton(center, s.calendarNext, () => this.shiftMonth(1));
 		bar.createDiv({ cls: "sp-dtp-monthbar-side is-end" });
 
 		const weekdays = contentEl.createDiv({ cls: "sp-dtp-weekdays" });
@@ -266,11 +266,9 @@ export class DateTimePickerModal extends Modal {
 		button.onclick = () => onClick();
 	}
 
-	private navButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
-		const button = parent.createEl("button", { cls: "sp-dtp-nav-btn" });
-		button.setAttribute("aria-label", label);
-		button.title = label;
-		setIcon(button, icon);
+	private navButton(parent: HTMLElement, glyph: string, onClick: () => void): void {
+		const button = parent.createEl("button", { cls: "sp-dtp-nav-btn", text: glyph });
+		button.setAttribute("aria-label", glyph);
 		button.onclick = () => onClick();
 	}
 
@@ -326,19 +324,6 @@ export class DateTimePickerModal extends Modal {
 			this.viewYear = parsed.getFullYear();
 			this.viewMonth = parsed.getMonth();
 		}
-		this.render();
-	}
-
-	private tonight(): void {
-		this.date = todayString();
-		const parsed = parseDateString(this.date);
-		if (parsed) {
-			this.viewYear = parsed.getFullYear();
-			this.viewMonth = parsed.getMonth();
-		}
-		this.allDay = false;
-		this.start = "20:00";
-		this.end = "21:00";
 		this.render();
 	}
 

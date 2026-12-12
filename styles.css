@@ -437,6 +437,8 @@
 	border-radius: 6px;
 	background: transparent;
 	color: var(--text-muted);
+	font-size: 18px;
+	line-height: 1;
 	cursor: pointer;
 }
 

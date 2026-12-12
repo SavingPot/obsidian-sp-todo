@@ -80,6 +80,7 @@ export interface SpTodoStrings {
 	tabTimeBlock: string;
 	quickToday: string;
 	quickTomorrow: string;
+	quickDayAfter: string;
 	quickNextWeek: string;
 	quickTonight: string;
 	clear: string;
@@ -172,6 +173,7 @@ const en: SpTodoStrings = {
 	tabTimeBlock: "Time block",
 	quickToday: "Today",
 	quickTomorrow: "Tomorrow",
+	quickDayAfter: "In 2 days",
 	quickNextWeek: "In 7 days",
 	quickTonight: "Tonight",
 	clear: "Clear",
@@ -274,6 +276,7 @@ const zh: SpTodoStrings = {
 	tabTimeBlock: "时间段",
 	quickToday: "今天",
 	quickTomorrow: "明天",
+	quickDayAfter: "后天",
 	quickNextWeek: "下周",
 	quickTonight: "今晚",
 	clear: "清除",

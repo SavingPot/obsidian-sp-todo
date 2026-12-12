@@ -383,14 +383,14 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     const quick = contentEl.createDiv({ cls: "sp-dtp-quick" });
     this.quickButton(quick, "sun", s.quickToday, () => this.setDate(todayString()));
     this.quickButton(quick, "sunrise", s.quickTomorrow, () => this.setDate(toDateString(addDays(/* @__PURE__ */ new Date(), 1))));
+    this.quickButton(quick, "sunset", s.quickDayAfter, () => this.setDate(toDateString(addDays(/* @__PURE__ */ new Date(), 2))));
     this.quickButton(quick, "calendar-plus", s.quickNextWeek, () => this.setDate(toDateString(addDays(/* @__PURE__ */ new Date(), 7))));
-    this.quickButton(quick, "moon", s.quickTonight, () => this.tonight());
     const bar = contentEl.createDiv({ cls: "sp-dtp-monthbar" });
     bar.createDiv({ cls: "sp-dtp-monthbar-side" });
     const center = bar.createDiv({ cls: "sp-dtp-monthcenter" });
-    this.navButton(center, "chevron-left", s.calendarPrev, () => this.shiftMonth(-1));
+    this.navButton(center, s.calendarPrev, () => this.shiftMonth(-1));
     center.createDiv({ cls: "sp-dtp-month", text: s.monthLabel(this.viewYear, this.viewMonth + 1) });
-    this.navButton(center, "chevron-right", s.calendarNext, () => this.shiftMonth(1));
+    this.navButton(center, s.calendarNext, () => this.shiftMonth(1));
     bar.createDiv({ cls: "sp-dtp-monthbar-side is-end" });
     const weekdays = contentEl.createDiv({ cls: "sp-dtp-weekdays" });
     for (const label of s.weekdays) {
@@ -528,11 +528,9 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     (0, import_obsidian3.setIcon)(button, icon);
     button.onclick = () => onClick();
   }
-  navButton(parent, icon, label, onClick) {
-    const button = parent.createEl("button", { cls: "sp-dtp-nav-btn" });
-    button.setAttribute("aria-label", label);
-    button.title = label;
-    (0, import_obsidian3.setIcon)(button, icon);
+  navButton(parent, glyph, onClick) {
+    const button = parent.createEl("button", { cls: "sp-dtp-nav-btn", text: glyph });
+    button.setAttribute("aria-label", glyph);
     button.onclick = () => onClick();
   }
   timeSummary() {
@@ -581,18 +579,6 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       this.viewYear = parsed.getFullYear();
       this.viewMonth = parsed.getMonth();
     }
-    this.render();
-  }
-  tonight() {
-    this.date = todayString();
-    const parsed = parseDateString(this.date);
-    if (parsed) {
-      this.viewYear = parsed.getFullYear();
-      this.viewMonth = parsed.getMonth();
-    }
-    this.allDay = false;
-    this.start = "20:00";
-    this.end = "21:00";
     this.render();
   }
   shiftMonth(delta) {
@@ -1131,6 +1117,7 @@ var en = {
   tabTimeBlock: "Time block",
   quickToday: "Today",
   quickTomorrow: "Tomorrow",
+  quickDayAfter: "In 2 days",
   quickNextWeek: "In 7 days",
   quickTonight: "Tonight",
   clear: "Clear",
@@ -1226,6 +1213,7 @@ var zh = {
   tabTimeBlock: "时间段",
   quickToday: "今天",
   quickTomorrow: "明天",
+  quickDayAfter: "后天",
   quickNextWeek: "下周",
   quickTonight: "今晚",
   clear: "清除",
