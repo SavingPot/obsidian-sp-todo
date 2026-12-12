@@ -449,7 +449,7 @@
 .sp-todo-dtp .sp-dtp-grid {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
-	gap: 6px;
+	gap: 4px;
 }
 
 .sp-todo-dtp .sp-dtp-weekday {
@@ -460,10 +460,15 @@
 }
 
 .sp-todo-dtp .sp-dtp-day {
-	height: 40px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	justify-self: center;
+	width: 34px;
+	height: 34px;
 	border: none;
-	border-radius: 999px;
-	background: var(--background-secondary);
+	border-radius: 50%;
+	background: transparent;
 	color: var(--text-normal);
 	font-size: 13px;
 	cursor: pointer;
