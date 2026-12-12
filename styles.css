@@ -762,3 +762,15 @@
 	background: var(--background-modifier-hover);
 	font-weight: 600;
 }
+
+/* Floating submenu (popover) anchored to a row */
+.sp-dtp-popup {
+	position: fixed;
+	z-index: 2000;
+	width: min(300px, calc(100vw - 16px));
+}
+
+.sp-dtp-popup .sp-dtp-menu {
+	margin: 0;
+	box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}

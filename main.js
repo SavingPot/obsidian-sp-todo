@@ -329,7 +329,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
   constructor(app, strings, initial, options, onConfirm) {
     var _a, _b, _c, _d, _e;
     super(app);
-    this.openPanel = null;
+    this.popup = null;
     this.pendingReminder = null;
     this.strings = strings;
     this.dateOnly = options.dateOnly === true;
@@ -354,6 +354,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.render();
   }
   onClose() {
+    this.closePopup();
     this.contentEl.empty();
   }
   render() {
@@ -369,7 +370,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       const dateTab = tabs.createEl("button", { cls: "sp-dtp-tab" + (this.allDay ? " is-active" : ""), text: s.tabDate });
       dateTab.onclick = () => {
         this.allDay = true;
-        this.openPanel = null;
+        this.closePopup();
         this.render();
       };
       const blockTab = tabs.createEl("button", { cls: "sp-dtp-tab" + (!this.allDay ? " is-active" : ""), text: s.tabTimeBlock });
@@ -377,7 +378,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
         this.allDay = false;
         if (!this.start) this.start = "09:00";
         if (!this.end) this.end = "10:00";
-        this.openPanel = null;
+        this.closePopup();
         this.render();
       };
     }
@@ -402,11 +403,8 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     if (!this.dateOnly) {
       const rows = contentEl.createDiv({ cls: "sp-dtp-rows" });
       this.renderRow(rows, "clock", s.fieldTime, this.timeSummary(), "time");
-      if (this.openPanel === "time") this.renderTimePanel(rows);
       this.renderRow(rows, "bell", s.fieldReminder, this.reminderSummary(), "reminder");
-      if (this.openPanel === "reminder") this.renderReminderPanel(rows);
       this.renderRow(rows, "repeat", s.fieldRepeat, this.repeatSummary(), "repeat");
-      if (this.openPanel === "repeat") this.renderRepeatPanel(rows);
     }
     const footer = contentEl.createDiv({ cls: "sp-dtp-footer" });
     const clear = footer.createEl("button", { text: s.clear });
@@ -432,7 +430,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     }
   }
   renderRow(parent, icon, label, value, key) {
-    const row = parent.createDiv({ cls: "sp-dtp-row" + (this.openPanel === key ? " is-open" : "") });
+    const row = parent.createDiv({ cls: "sp-dtp-row" });
     const left = row.createDiv({ cls: "sp-dtp-row-left" });
     const iconEl = left.createSpan({ cls: "sp-dtp-row-icon" });
     (0, import_obsidian3.setIcon)(iconEl, icon);
@@ -440,12 +438,27 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     row.createSpan({ cls: "sp-dtp-row-value", text: value });
     const chevron = row.createSpan({ cls: "sp-dtp-row-chevron" });
     (0, import_obsidian3.setIcon)(chevron, "chevron-right");
-    row.onclick = () => {
-      const opening = this.openPanel !== key;
-      this.openPanel = opening ? key : null;
-      if (opening && key === "reminder") this.pendingReminder = this.reminderOffset;
-      this.render();
-    };
+    row.onclick = () => this.openRowMenu(key, row);
+  }
+  openRowMenu(key, trigger) {
+    var _a;
+    const wasOpen = ((_a = this.popup) == null ? void 0 : _a.trigger) === trigger;
+    this.closePopup();
+    if (wasOpen) return;
+    if (key === "reminder") this.pendingReminder = this.reminderOffset;
+    const popup = new FloatingPopup(trigger, () => {
+      if (this.popup === popup) this.popup = null;
+    });
+    this.popup = popup;
+    if (key === "time") this.renderTimePanel(popup.container);
+    else if (key === "reminder") this.renderReminderPanel(popup.container);
+    else this.renderRepeatPanel(popup.container);
+    popup.position();
+  }
+  closePopup() {
+    var _a;
+    (_a = this.popup) == null ? void 0 : _a.close();
+    this.popup = null;
   }
   renderTimePanel(parent) {
     const panel = parent.createDiv({ cls: "sp-dtp-menu sp-dtp-timepanel" });
@@ -458,6 +471,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     input.value = this.start || "";
     input.onchange = () => {
       if (this.applyStartTime(input.value)) {
+        this.closePopup();
         this.render();
       } else {
         input.value = this.start;
@@ -468,7 +482,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       this.allDay = true;
       this.start = "";
       this.end = "";
-      this.openPanel = null;
+      this.closePopup();
       this.render();
     };
     const list = panel.createDiv({ cls: "sp-dtp-timelist" });
@@ -476,7 +490,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       const item = list.createDiv({ cls: "sp-dtp-timeitem" + (time === this.start ? " is-selected" : ""), text: time });
       item.onclick = () => {
         if (this.applyStartTime(time)) {
-          this.openPanel = null;
+          this.closePopup();
           this.render();
         }
       };
@@ -525,29 +539,31 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       { value: 1440, label: s.reminderLabel(1440) },
       { value: -1, label: s.custom }
     ];
+    const items = [];
     for (const choice of choices) {
       const active = choice.value !== -1 && this.pendingReminder === choice.value;
       const item = list.createDiv({ cls: "sp-dtp-menu-item" + (active ? " is-selected" : ""), text: choice.label });
+      items.push({ value: choice.value, el: item });
       item.onclick = () => {
         if (choice.value === -1) {
           new import_obsidian3.Notice(s.notSupported);
           return;
         }
         this.pendingReminder = choice.value;
-        this.render();
+        for (const entry of items) {
+          if (entry.value === choice.value) entry.el.addClass("is-selected");
+          else entry.el.removeClass("is-selected");
+        }
       };
     }
     const footer = panel.createDiv({ cls: "sp-dtp-menu-footer" });
     const cancel = footer.createEl("button", { text: s.cancel });
-    cancel.onclick = () => {
-      this.openPanel = null;
-      this.render();
-    };
+    cancel.onclick = () => this.closePopup();
     const confirm = footer.createEl("button", { cls: "mod-cta", text: s.confirm });
     confirm.onclick = () => {
       this.reminderOffset = this.pendingReminder;
       this.reminderAbsolute = null;
-      this.openPanel = null;
+      this.closePopup();
       this.render();
     };
   }
@@ -571,7 +587,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       const item = list.createDiv({ cls: "sp-dtp-menu-item" + (this.repeat === choice.value ? " is-selected" : ""), text: choice.label });
       item.onclick = () => {
         this.repeat = choice.value;
-        this.openPanel = null;
+        this.closePopup();
         this.render();
       };
     }
@@ -594,7 +610,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
           return;
         }
         this.repeat = extra.value;
-        this.openPanel = null;
+        this.closePopup();
         this.render();
       };
     }
@@ -684,7 +700,7 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
     this.reminderOffset = null;
     this.reminderAbsolute = null;
     this.repeat = null;
-    this.openPanel = null;
+    this.closePopup();
     this.render();
   }
   confirm() {
@@ -699,6 +715,53 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       repeat: this.repeat
     });
     this.close();
+  }
+};
+var FloatingPopup = class {
+  constructor(trigger, onClose) {
+    this.closed = false;
+    this.trigger = trigger;
+    this.onClose = onClose;
+    this.container = document.body.createDiv({ cls: "sp-todo-dtp sp-dtp-popup" });
+    this.container.setCssStyles({ left: "-9999px", top: "-9999px" });
+    this.pointerHandler = (event) => {
+      const target = event.target;
+      if (target && (this.container.contains(target) || this.trigger.contains(target))) return;
+      this.close();
+    };
+    this.keyHandler = (event) => {
+      if (event.key === "Escape") this.close();
+    };
+    this.repositionHandler = () => this.position();
+    this.blurHandler = () => this.close();
+    document.addEventListener("pointerdown", this.pointerHandler, true);
+    document.addEventListener("keydown", this.keyHandler);
+    window.addEventListener("resize", this.repositionHandler);
+    window.addEventListener("blur", this.blurHandler);
+    document.addEventListener("scroll", this.repositionHandler, true);
+  }
+  position() {
+    const rect = this.trigger.getBoundingClientRect();
+    const popup = this.container.getBoundingClientRect();
+    const margin = 8;
+    let left = rect.left;
+    let top = rect.bottom + 6;
+    if (left + popup.width > window.innerWidth - margin) left = window.innerWidth - popup.width - margin;
+    if (top + popup.height > window.innerHeight - margin) top = rect.top - popup.height - 6;
+    left = Math.max(margin, left);
+    top = Math.max(margin, top);
+    this.container.setCssStyles({ left: `${left}px`, top: `${top}px` });
+  }
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    document.removeEventListener("pointerdown", this.pointerHandler, true);
+    document.removeEventListener("keydown", this.keyHandler);
+    window.removeEventListener("resize", this.repositionHandler);
+    window.removeEventListener("blur", this.blurHandler);
+    document.removeEventListener("scroll", this.repositionHandler, true);
+    this.container.remove();
+    this.onClose();
   }
 };
 
