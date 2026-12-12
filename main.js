@@ -450,6 +450,8 @@ var DateTimePickerModal = class extends import_obsidian3.Modal {
       if (this.popup === popup) this.popup = null;
     });
     this.popup = popup;
+    const width = Math.min(trigger.getBoundingClientRect().width, window.innerWidth - 16);
+    if (width > 0) popup.container.setCssStyles({ width: `${width}px` });
     if (key === "time") this.renderTimePanel(popup.container);
     else if (key === "reminder") this.renderReminderPanel(popup.container);
     else this.renderRepeatPanel(popup.container);
